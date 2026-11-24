@@ -1,0 +1,14 @@
+.env
+.secrets.enc
+.secrets.enc.*
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+frontend/test-results/
+frontend/playwright-report/
+eval/results/*-fake.json
+.DS_Store

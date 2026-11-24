@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import type { DocFull, DocInfo } from './types'
+
+export function Docs() {
+  const [docs, setDocs] = useState<DocInfo[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [open, setOpen] = useState<DocFull | null>(null)
+  const [openErr, setOpenErr] = useState<string | null>(null)
+
+  useEffect(() => { api<DocInfo[]>('/api/docs').then(setDocs).catch((e: Error) => setErr(e.message)) }, [])
+  const show = (id: string) => api<DocFull>(`/api/docs/${encodeURIComponent(id)}`).then((d) => { setOpen(d); setOpenErr(null) }).catch((e: Error) => setOpenErr(e.message))
+
+  if (err) return <p className="muted">{err}</p>
+  if (!docs) return <p className="muted">불러오는 중…</p>
+  return (
+    <div className="docs">
+      <p className="muted">가상의 회사 ‘한빛테크’의 규정집입니다(문서 {docs.length}개). 폐기된 2024년판 문서는 일부러 섞어 두었습니다. 단계가 이 함정을 어떻게 다루는지 보세요.</p>
+      <div className="doclist">
+        <ul>
+          {docs.map((d) => (
+            <li key={d.id}>
+              <button className={open?.id === d.id ? 'doc on' : 'doc'} onClick={() => void show(d.id)}>
+                <b>{d.title}</b>
+                <small>{d.active ? '시행 중' : '폐기'} · 개정 {d.revised || '–'} · {d.chars.toLocaleString('ko-KR')}자</small>
+                {!d.active && <span className="tag">폐기</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <article className="docview">{openErr && <p className="muted" role="alert">{openErr}</p>}{open ? <pre>{open.text}</pre> : !openErr && <p className="muted">왼쪽에서 문서를 고르세요.</p>}</article>
+      </div>
+    </div>
+  )
+}

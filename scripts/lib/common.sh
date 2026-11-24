@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# init.sh, run.sh, eval.sh, test.sh 가 공유하는 함수. macOS 기본 bash 3.2 호환.
+
+die() { echo "[ax] $*" >&2; exit 1; }
+info() { echo "[ax] $*" >&2; }
+
+# .env 에서 AX_ 로 시작하는 설정만 읽는다(source 하지 않으므로 .env 에 쉘 코드가 있어도 실행되지 않는다). 이미 지정된 환경변수가 우선.
+load_env() {
+  local f="${1:-.env}" line k v
+  [ -f "$f" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in AX_[A-Z0-9_]*=*) ;; *) continue ;; esac
+    k="${line%%=*}"; v="${line#*=}"
+    case "$k" in *[!A-Z0-9_]*) continue ;; esac
+    v="${v%%#*}"; v="$(printf '%s' "$v" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    [ -n "${!k:-}" ] || export "$k=$v"
+  done < "$f"
+}
+
+# 보관함에 ANTHROPIC_API_KEY 가 있으면 이 프로세스의 환경변수로만 올린다(출력·기록하지 않는다).
+# 이미 환경에 있으면 그대로 두고, 보관된 값이 규칙을 어기면 올리지 않고 알린다.
+load_api_key() {
+  # shellcheck disable=SC1091
+  . ./scripts/lib/vault.sh
+  # shellcheck disable=SC1091
+  . ./scripts/lib/secrets.sh
+  api_key_source=""
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then api_key_source="환경변수"; return 0; fi
+  [ -f "$VAULT_FILE" ] || return 0
+  local v
+  if ! v="$(vault_get ANTHROPIC_API_KEY 2>/dev/null)"; then
+    vault_available || info "보관함을 풀지 못했습니다(DEK 가 없거나 다릅니다). ./scripts/init.sh --ask 로 다시 입력하세요. 지금은 가짜 LLM 으로 동작합니다."
+    return 0
+  fi
+  if secret_invalid_reason "$v" 256 >/dev/null; then
+    export ANTHROPIC_API_KEY="$v"; api_key_source="보관함"
+  else
+    info "보관된 ANTHROPIC_API_KEY 가 규칙에 맞지 않아 쓰지 않습니다. ./scripts/init.sh --ask 로 다시 입력하세요."
+  fi
+}
+
+port_busy() { # 포트가 이미 쓰이는가
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+}
+
+python_ok() { # python3 가 3.10 이상인가
+  python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null
+}
