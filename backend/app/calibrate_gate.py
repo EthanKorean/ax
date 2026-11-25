@@ -1,4 +1,5 @@
 """검색 점수 게이트의 임계값을 정하기 위한 점수 분포 출력. 실행: python -m app.calibrate_gate"""
+
 from __future__ import annotations
 
 from .config import load_settings
@@ -29,7 +30,9 @@ def main() -> int:
     total_un = sum(1 for _, q in rows if not q.answerable)
     print(f"\n정답이 있는 질문의 최저 점수: {answer_min:.2f}")
     print(f"규정에 없는 질문 중 게이트에 걸리는 것: {blocked_un}/{total_un}")
-    print("임계값은 정답 질문의 최저 점수보다 충분히 낮게 잡아야 정답 질문을 놓치지 않는다. 평가 세트에 딱 맞추면 과적합이다.")
+    print(
+        "임계값은 정답 질문의 최저 점수보다 충분히 낮게 잡아야 정답 질문을 놓치지 않는다. 평가 세트에 딱 맞추면 과적합이다."
+    )
     return 0
 
 

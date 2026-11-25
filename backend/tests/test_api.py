@@ -8,7 +8,17 @@ from app.main import create_app
 
 @pytest.fixture()
 def client(settings, tmp_path):
-    s = Settings(settings.docs_dir, settings.questions_file, tmp_path / "results", settings.lessons_dir, None, "fake", "fake", "medium", 4)
+    s = Settings(
+        settings.docs_dir,
+        settings.questions_file,
+        tmp_path / "results",
+        settings.lessons_dir,
+        None,
+        "fake",
+        "fake",
+        "medium",
+        4,
+    )
     return TestClient(create_app(s), base_url="http://localhost")
 
 
@@ -26,7 +36,17 @@ def test_ask_all_stages(client):
     assert [a["stage"] for a in r["answers"]] == [0, 1, 2, 3, 4] and all(a["ok"] for a in r["answers"])
 
 
-@pytest.mark.parametrize("body", [{"question": ""}, {"question": "  "}, {"question": "x" * 501}, {"question": "a", "stages": [9]}, {"question": "a", "stages": [1, 1]}, {"question": "a", "stages": []}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"question": ""},
+        {"question": "  "},
+        {"question": "x" * 501},
+        {"question": "a", "stages": [9]},
+        {"question": "a", "stages": [1, 1]},
+        {"question": "a", "stages": []},
+    ],
+)
 def test_ask_validation(client, body):
     assert client.post("/api/ask", json=body).status_code == 422
 
@@ -40,7 +60,9 @@ def test_eval_latest_404_then_served(client, settings):
 
 
 def test_llm_error_is_friendly(settings, tmp_path, monkeypatch):
-    s = Settings(settings.docs_dir, settings.questions_file, tmp_path, settings.lessons_dir, None, "fake", "fake", "medium", 4)
+    s = Settings(
+        settings.docs_dir, settings.questions_file, tmp_path, settings.lessons_dir, None, "fake", "fake", "medium", 4
+    )
     app = create_app(s)
     from app import main
 
@@ -48,12 +70,18 @@ def test_llm_error_is_friendly(settings, tmp_path, monkeypatch):
         raise LlmError("auth", "키가 올바르지 않습니다")
 
     monkeypatch.setattr(main.Pipeline, "answer", boom)
-    a = TestClient(app, base_url="http://localhost").post("/api/ask", json={"question": "a", "stages": [1]}).json()["answers"][0]
+    a = (
+        TestClient(app, base_url="http://localhost")
+        .post("/api/ask", json={"question": "a", "stages": [1]})
+        .json()["answers"][0]
+    )
     assert a["ok"] is False and a["kind"] == "auth"
 
 
 def test_rate_limit(settings, tmp_path):
-    s = Settings(settings.docs_dir, settings.questions_file, tmp_path, settings.lessons_dir, None, "fake", "fake", "medium", 4)
+    s = Settings(
+        settings.docs_dir, settings.questions_file, tmp_path, settings.lessons_dir, None, "fake", "fake", "medium", 4
+    )
     c = TestClient(create_app(s), base_url="http://localhost")
     codes = [c.post("/api/ask", json={"question": "a", "stages": [0]}).status_code for _ in range(32)]
     assert codes.count(429) == 2

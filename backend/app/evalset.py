@@ -1,4 +1,5 @@
 """평가 질문 세트 읽기와 검증. 문서에 정답 문구가 정말 있는지 검사해 질문을 잘못 만드는 실수를 막는다."""
+
 from __future__ import annotations
 
 import json

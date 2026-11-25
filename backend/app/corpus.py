@@ -1,4 +1,5 @@
 """규정집(마크다운) 읽기. 문서 맨 위의 '- 상태:', '- 최종 개정:' 줄을 메타데이터로 읽는다."""
+
 from __future__ import annotations
 
 import re

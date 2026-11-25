@@ -4,6 +4,7 @@ Claude 호출은 공식 SDK(anthropic)만 쓴다. 모델은 기본 claude-opus-5
 깊이는 output_config.effort 로만 조절한다(claude-opus-5-5 는 생각을 끌 수 없다). 안전 분류기가 요청을 거절(refusal)하면
 서버가 다른 모델로 다시 시도하도록 fallbacks="default"(베타 헤더 server-side-fallback-2026-07-01)를 기본으로 켠다.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -86,7 +87,10 @@ class ClaudeClient:
                 fallbacks="default",
             )
         except a.AuthenticationError:
-            raise LlmError("auth", "Anthropic API 키가 올바르지 않습니다. scripts/vault.sh set ANTHROPIC_API_KEY 로 다시 보관하세요.") from None
+            raise LlmError(
+                "auth",
+                "Anthropic API 키가 올바르지 않습니다. scripts/vault.sh set ANTHROPIC_API_KEY 로 다시 보관하세요.",
+            ) from None
         except a.PermissionDeniedError:
             raise LlmError("permission", "이 API 키에는 이 모델을 쓸 권한이 없습니다.") from None
         except a.NotFoundError:
@@ -117,7 +121,10 @@ class ClaudeClient:
         if resp.stop_reason == "refusal":  # 폴백까지 모두 거절된 경우. content 를 읽지 않는다.
             return LlmResult(text="", refused=True, **base)
         if resp.stop_reason == "max_tokens":  # 답이 잘렸거나 생각에 토큰을 다 썼다. 정상 답처럼 채점·캐시하지 않는다.
-            raise LlmError("truncated", f"답변이 길이 제한({self.max_tokens} 토큰)에서 잘렸습니다. 다시 시도하거나 AX_EFFORT 를 낮춰 보세요.")
+            raise LlmError(
+                "truncated",
+                f"답변이 길이 제한({self.max_tokens} 토큰)에서 잘렸습니다. 다시 시도하거나 AX_EFFORT 를 낮춰 보세요.",
+            )
         text = "".join(b.text for b in resp.content if b.type == "text").strip()
         return LlmResult(text=text, **base)
 
@@ -159,14 +166,22 @@ class GeminiClient:
                     detail = json.loads(e.read()).get("error", {}).get("message", "")
                 except (OSError, ValueError, AttributeError):
                     pass
-                if e.code == 429 and attempt < self.retries and not re.search(r"PerDay|limit: 0", detail):  # 일일 한도·무료 등급 없음은 기다려도 풀리지 않는다
+                if (
+                    e.code == 429 and attempt < self.retries and not re.search(r"PerDay|limit: 0", detail)
+                ):  # 일일 한도·무료 등급 없음은 기다려도 풀리지 않는다
                     m = re.search(r"retry in ([\d.]+)s", detail)
                     time.sleep(min(float(m.group(1)) + 1 if m else 15.0 * (attempt + 1), 90.0))
                     continue
                 if e.code == 429:
-                    raise LlmError("rate_limit", "Gemini 무료 한도(분당/일일 요청 수)에 걸렸습니다. 잠시 뒤 다시 시도하세요(캐시된 요청은 다시 보내지 않습니다).") from None
+                    raise LlmError(
+                        "rate_limit",
+                        "Gemini 무료 한도(분당/일일 요청 수)에 걸렸습니다. 잠시 뒤 다시 시도하세요(캐시된 요청은 다시 보내지 않습니다).",
+                    ) from None
                 if e.code == 401 or (e.code in (400, 403) and ("API key" in detail or "API_KEY" in detail)):
-                    raise LlmError("auth", "Gemini API 키가 올바르지 않거나 권한이 없습니다. scripts/vault.sh set GEMINI_API_KEY 로 다시 보관하세요.") from None
+                    raise LlmError(
+                        "auth",
+                        "Gemini API 키가 올바르지 않거나 권한이 없습니다. scripts/vault.sh set GEMINI_API_KEY 로 다시 보관하세요.",
+                    ) from None
                 if e.code == 404:
                     raise LlmError("model", f"모델을 찾을 수 없습니다: {self.model} (AX_MODEL 을 확인하세요)") from None
                 if e.code == 403:
@@ -181,7 +196,9 @@ class GeminiClient:
             except TimeoutError:
                 raise LlmError("timeout", "Gemini 응답이 시간 안에 오지 않았습니다. 다시 시도하세요.") from None
             except (urllib.error.URLError, OSError) as e:
-                if isinstance(getattr(e, "reason", None), TimeoutError):  # 연결 단계의 시간 초과는 URLError 로 감싸져 온다
+                if isinstance(
+                    getattr(e, "reason", None), TimeoutError
+                ):  # 연결 단계의 시간 초과는 URLError 로 감싸져 온다
                     raise LlmError("timeout", "Gemini 응답이 시간 안에 오지 않았습니다. 다시 시도하세요.") from None
                 raise LlmError("connection", "Gemini 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.") from None
             except ValueError:
@@ -215,7 +232,9 @@ class GeminiClient:
             return LlmResult(text="", refused=True, **base)
         if reason == "MAX_TOKENS":
             raise LlmError("truncated", f"답변이 길이 제한({self.max_tokens} 토큰)에서 잘렸습니다. 다시 시도하세요.")
-        text = "".join(p.get("text", "") for p in (c.get("content") or {}).get("parts", []) if not p.get("thought")).strip()
+        text = "".join(
+            p.get("text", "") for p in (c.get("content") or {}).get("parts", []) if not p.get("thought")
+        ).strip()
         return LlmResult(text=text, **base)
 
 
@@ -248,14 +267,22 @@ class FakeClient:
             text = "\n".join(([" ".join(words)] if words else []) + [user])
         else:
             text = self._answer(system, user, tokenize)
-        return LlmResult(text=text, input_tokens=len(system + user) // 2, output_tokens=max(1, len(text) // 2), model="fake", latency_ms=3)
+        return LlmResult(
+            text=text,
+            input_tokens=len(system + user) // 2,
+            output_tokens=max(1, len(text) // 2),
+            model="fake",
+            latency_ms=3,
+        )
 
     @staticmethod
     def _answer(system: str, user: str, tokenize) -> str:
         strict = "규정집에서 확인되지 않습니다" in system
         question = user.rsplit("질문:", 1)[-1].strip()
         head = user.split("\n\n질문:", 1)[0]
-        blocks = re.split(r"\n(?=\[\d+\] )", head.replace("참고 문서:\n", "", 1)) if head.startswith("참고 문서:") else []
+        blocks = (
+            re.split(r"\n(?=\[\d+\] )", head.replace("참고 문서:\n", "", 1)) if head.startswith("참고 문서:") else []
+        )
         contexts = [(int(m.group(1)), m.group(2)) for b in blocks if (m := re.match(r"\[(\d+)\] (.*)", b, re.S))]
         if not contexts:  # 0단계(문서 없음): 에둘러 말한다
             return "일반적으로 회사마다 규정이 다르므로 인사팀에 확인해 보세요."
@@ -276,6 +303,7 @@ class FakeClient:
 
 # ---------------------------------------------------------------- 디스크 캐시
 
+
 class CachedClient:
     """같은 (모델, 설정, 프롬프트) 요청은 디스크에서 돌려준다. 평가를 다시 돌려도 같은 비용이 두 번 들지 않는다."""
 
@@ -284,13 +312,17 @@ class CachedClient:
         self.dir = directory
         self.model = inner.model
         self._mu = threading.Lock()
-        self._inflight: dict[Path, threading.Lock] = {}  # 같은 요청이 동시에 오면 한 번만 보내도록(예: 3단계와 4단계의 같은 질의 확장)
+        self._inflight: dict[
+            Path, threading.Lock
+        ] = {}  # 같은 요청이 동시에 오면 한 번만 보내도록(예: 3단계와 4단계의 같은 질의 확장)
 
     def cache_id(self) -> str:
         return self.inner.cache_id()
 
     def _path(self, system: str, user: str, purpose: str) -> Path:
-        key = hashlib.sha256(json.dumps([self.inner.cache_id(), purpose, system, user], ensure_ascii=False).encode()).hexdigest()
+        key = hashlib.sha256(
+            json.dumps([self.inner.cache_id(), purpose, system, user], ensure_ascii=False).encode()
+        ).hexdigest()
         return self.dir / key[:2] / f"{key}.json"
 
     def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
@@ -301,7 +333,9 @@ class CachedClient:
             with lock:
                 return self._complete_locked(path, system, user, purpose)
         finally:
-            with self._mu:  # 기다리던 호출은 이미 lock 을 쥐고 있고 결과는 캐시에서 읽으므로 지워도 한 번만 보내는 성질은 유지된다
+            with (
+                self._mu
+            ):  # 기다리던 호출은 이미 lock 을 쥐고 있고 결과는 캐시에서 읽으므로 지워도 한 번만 보내는 성질은 유지된다
                 self._inflight.pop(path, None)
 
     def _complete_locked(self, path: Path, system: str, user: str, purpose: str) -> LlmResult:

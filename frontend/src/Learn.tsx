@@ -8,10 +8,28 @@ const STAGE_SHORT = ['LLM만', '기본 RAG', '구조 청킹', '질의 확장', '
 export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: 'eval') => void }) {
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [cur, setCur] = useState(() => { try { return Number(sessionStorage.getItem('ax-lesson') ?? 0) || 0 } catch { return 0 } })
+  const [cur, setCur] = useState(() => {
+    try {
+      return Number(sessionStorage.getItem('ax-lesson') ?? 0) || 0
+    } catch {
+      return 0
+    }
+  })
 
-  useEffect(() => { api<Lesson[]>('/api/lessons').then((l) => setLessons(l)).catch((e: Error) => setErr(e.message)) }, [])
-  const pick = (i: number) => { setCur(i); try { sessionStorage.setItem('ax-lesson', String(i)) } catch { /* 저장 못 해도 동작에는 영향 없음 */ } window.scrollTo({ top: 0 }) }
+  useEffect(() => {
+    api<Lesson[]>('/api/lessons')
+      .then((l) => setLessons(l))
+      .catch((e: Error) => setErr(e.message))
+  }, [])
+  const pick = (i: number) => {
+    setCur(i)
+    try {
+      sessionStorage.setItem('ax-lesson', String(i))
+    } catch {
+      /* 저장 못 해도 동작에는 영향 없음 */
+    }
+    window.scrollTo({ top: 0 })
+  }
 
   if (err) return <p className="muted">{err}</p>
   if (!lessons) return <p className="muted">불러오는 중…</p>
@@ -25,9 +43,16 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
         <ol className="path">
           {lessons.map((l, i) => (
             <li key={l.id}>
-              <button className={i === idx ? 'step on' : 'step'} onClick={() => pick(i)} aria-current={i === idx ? 'step' : undefined}>
+              <button
+                className={i === idx ? 'step on' : 'step'}
+                onClick={() => pick(i)}
+                aria-current={i === idx ? 'step' : undefined}
+              >
                 <span className="dot">{l.stage != null ? l.stage : '★'}</span>
-                <span className="meta"><b>{l.stage != null ? STAGE_SHORT[l.stage] : '정리'}</b><small>{l.duration}</small></span>
+                <span className="meta">
+                  <b>{l.stage != null ? STAGE_SHORT[l.stage] : '정리'}</b>
+                  <small>{l.duration}</small>
+                </span>
               </button>
             </li>
           ))}
@@ -43,15 +68,27 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
             <Markdown text={s.body} />
             {s.title === '직접 해 보기' && lesson.try_questions.length > 0 && (
               <div className="tries">
-                {lesson.try_questions.map((q) => <button key={q} className="chip" onClick={() => onTry(q)}>비교 화면에서 묻기 · {q}</button>)}
+                {lesson.try_questions.map((q) => (
+                  <button key={q} className="chip" onClick={() => onTry(q)}>
+                    비교 화면에서 묻기 · {q}
+                  </button>
+                ))}
               </div>
             )}
-            {s.title === '결과 읽는 법' && <button className="link" onClick={() => onGo('eval')}>평가 화면 열기 →</button>}
+            {s.title === '결과 읽는 법' && (
+              <button className="link" onClick={() => onGo('eval')}>
+                평가 화면 열기 →
+              </button>
+            )}
           </section>
         ))}
         <div className="pager">
-          <button disabled={idx === 0} onClick={() => pick(idx - 1)}>← 이전</button>
-          <button className="primary" disabled={idx >= lessons.length - 1} onClick={() => pick(idx + 1)}>다음 레슨 →</button>
+          <button disabled={idx === 0} onClick={() => pick(idx - 1)}>
+            ← 이전
+          </button>
+          <button className="primary" disabled={idx >= lessons.length - 1} onClick={() => pick(idx + 1)}>
+            다음 레슨 →
+          </button>
         </div>
       </article>
     </div>

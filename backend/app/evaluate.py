@@ -3,6 +3,7 @@
 실행:  python -m app.evaluate --stages 0,1,2,3,4 [--workers 4] [--yes]
 Claude 로 실행하면 비용이 들므로 예상 비용을 보여 주고 확인(또는 --yes)을 받는다. 결과는 eval/results/ 에 JSON 으로 남는다.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,6 +32,7 @@ def _result_for(q: EvalQuestion, ans: Answer | None, error: str | None) -> dict:
     if ans is None:
         return {**base, "outcome": "error", "error": error, "answer": "", "sources": [], "queries": []}
     v = score_answer(q.answerable, q.must, q.traps, ans.answer)
+
     # 정답 문구('5일', '3년' 처럼 짧은 것)가 엉뚱한 문서의 조각에 우연히 들어 있어도 근거로 세지 않도록, 근거 문서(gold_docs)의 조각만 본다.
     # 자리(순위)는 유지해야 하므로 근거가 아닌 조각은 빈 글로 바꾼다.
     def is_gold(s) -> bool:
@@ -49,7 +51,15 @@ def _result_for(q: EvalQuestion, ans: Answer | None, error: str | None) -> dict:
         "trap_hit": v.trap_hit,
         "answer": ans.answer,
         "sources": [
-            {"n": s.n, "chunk_id": s.chunk_id, "doc_id": s.doc_id, "doc_title": s.doc_title, "heading": s.heading, "score": s.score, "cited": s.cited}
+            {
+                "n": s.n,
+                "chunk_id": s.chunk_id,
+                "doc_id": s.doc_id,
+                "doc_title": s.doc_title,
+                "heading": s.heading,
+                "score": s.score,
+                "cited": s.cited,
+            }
             for s in ans.sources
         ],
         "queries": ans.queries,
@@ -113,6 +123,7 @@ def aggregate(results: list[dict], questions: list[EvalQuestion], model: str, re
 
 def diff_stages(prev: list[dict], cur: list[dict]) -> dict:
     """앞 단계에 비해 이번 단계에서 고쳐진 질문과 새로 틀리게 된 질문(퇴보)."""
+
     def state(r: dict) -> str:
         if r["outcome"] == "correct":
             return "good"
@@ -214,11 +225,16 @@ def load_latest(results_dir: Path) -> dict | None:
 def build_llm(settings: Settings) -> LlmClient:
     if not settings.real:  # 가짜 LLM 은 무료이고 즉시 답하므로 캐시하지 않는다(코드를 고친 뒤 옛 답이 남는 것도 막는다)
         return FakeClient()
-    inner = GeminiClient(settings.model, os.environ["GEMINI_API_KEY"]) if settings.llm == "gemini" else ClaudeClient(settings.model, settings.effort)
+    inner = (
+        GeminiClient(settings.model, os.environ["GEMINI_API_KEY"])
+        if settings.llm == "gemini"
+        else ClaudeClient(settings.model, settings.effort)
+    )
     return CachedClient(inner, settings.cache_dir) if settings.cache_dir else inner
 
 
 # ---------------------------------------------------------------- 비용 추정
+
 
 class _Recorder:
     """프롬프트 길이만 모으는 가짜 LLM. 실제로 호출하지 않고 예상 비용을 계산하는 데 쓴다."""
@@ -233,10 +249,18 @@ class _Recorder:
 
     def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
         self.calls.append((purpose, len(system) + len(user)))
-        return LlmResult(text="규정집에서 확인되지 않습니다." if purpose == "answer" else user, input_tokens=0, output_tokens=0, model="recorder", latency_ms=0)
+        return LlmResult(
+            text="규정집에서 확인되지 않습니다." if purpose == "answer" else user,
+            input_tokens=0,
+            output_tokens=0,
+            model="recorder",
+            latency_ms=0,
+        )
 
 
-def estimate_run(docs: list[Document], questions: list[EvalQuestion], stage_ids: list[int], settings: Settings, gate: float | None) -> dict:
+def estimate_run(
+    docs: list[Document], questions: list[EvalQuestion], stage_ids: list[int], settings: Settings, gate: float | None
+) -> dict:
     rec = _Recorder()
     p = Pipeline(docs, rec, settings.top_k, gate)
     for sid in stage_ids:
@@ -245,14 +269,21 @@ def estimate_run(docs: list[Document], questions: list[EvalQuestion], stage_ids:
     # 한국어는 대략 1.5자당 1토큰, 호출당 출력(생각 포함)은 답변 700, 질의 확장 150 토큰으로 어림한다.
     tin = int(sum(n for _, n in rec.calls) / 1.5)
     tout = sum(700 if purpose == "answer" else 150 for purpose, _ in rec.calls)
-    return {"calls": len(rec.calls), "input_tokens": tin, "output_tokens": tout, "cost_usd": estimate_cost(settings.model, tin, tout)}
+    return {
+        "calls": len(rec.calls),
+        "input_tokens": tin,
+        "output_tokens": tout,
+        "cost_usd": estimate_cost(settings.model, tin, tout),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="단계별 RAG 평가")
     ap.add_argument("--stages", default="0,1,2,3,4")
     ap.add_argument("--limit", type=int, default=0, help="앞에서 N개 질문만(시험용)")
-    ap.add_argument("--workers", type=int, default=0, help="동시 호출 수(기본: Claude 4, Gemini 무료 등급은 한도 때문에 1)")
+    ap.add_argument(
+        "--workers", type=int, default=0, help="동시 호출 수(기본: Claude 4, Gemini 무료 등급은 한도 때문에 1)"
+    )
     ap.add_argument("--yes", action="store_true", help="비용 확인 없이 실행")
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
@@ -283,8 +314,14 @@ def main(argv: list[str] | None = None) -> int:
         cost = "알 수 없음(모델 가격표에 없음)" if est["cost_usd"] is None else f"약 ${est['cost_usd']:.2f}"
         if settings.llm == "gemini":
             cost = "무료 등급이면 0원(분당·일일 요청 한도가 있어 오래 걸리거나 중간에 멈출 수 있음. 유료 결제를 켰다면 과금됨)"
-        print(f"[예상] {name} 호출 최대 {est['calls']}회, 입력 약 {est['input_tokens']:,} 토큰, 출력 약 {est['output_tokens']:,} 토큰, 비용 {cost}")
-        print("       (모델 {0}, effort {1}. 캐시에 있는 요청은 다시 보내지 않으므로 실제로는 더 적을 수 있습니다)".format(settings.model, settings.effort_label or "-"))
+        print(
+            f"[예상] {name} 호출 최대 {est['calls']}회, 입력 약 {est['input_tokens']:,} 토큰, 출력 약 {est['output_tokens']:,} 토큰, 비용 {cost}"
+        )
+        print(
+            "       (모델 {0}, effort {1}. 캐시에 있는 요청은 다시 보내지 않으므로 실제로는 더 적을 수 있습니다)".format(
+                settings.model, settings.effort_label or "-"
+            )
+        )
         if not args.yes:
             if not sys.stdin.isatty() or input("실제 호출을 합니다. 실행할까요? [y/N] ").strip().lower() != "y":
                 print("취소했습니다. (--yes 를 주면 확인 없이 실행합니다)")
@@ -298,14 +335,23 @@ def main(argv: list[str] | None = None) -> int:
         done["n"] += 1
         print(f"  [{done['n']:>3}] 단계 {sid} {qid} {outcome}", flush=True)
 
-    run = run_eval(pipeline, questions, stage_ids, settings, workers=max(1, args.workers or (1 if settings.llm == "gemini" else 4)), progress=progress)
+    run = run_eval(
+        pipeline,
+        questions,
+        stage_ids,
+        settings,
+        workers=max(1, args.workers or (1 if settings.llm == "gemini" else 4)),
+        progress=progress,
+    )
     partial = bool(args.limit) or stage_ids != [s.id for s in STAGES]
     if partial:  # 일부 질문·단계만 돌린 시험용 결과가 평가 화면의 '최근 결과'(51문항, 전 단계)를 덮어쓰지 않게 한다
         print("일부 질문·단계만 실행했으므로 저장하지 않았습니다(평가 화면은 전체 실행 결과만 읽습니다).")
     elif any(s["metrics"]["errors"] for s in run["stages"]):
         # 오류가 섞인 결과는 분모가 단계마다 달라 비교가 어긋나는데, 저장하면 평가 화면의 '최근 결과'가 되어 이전의 온전한 결과를 가린다
         n = sum(s["metrics"]["errors"] for s in run["stages"])
-        print(f"질문 {n}건이 오류로 끝나 결과를 저장하지 않았습니다. 성공한 호출은 캐시에 있으므로 다시 실행하면 실패한 것만 새로 보냅니다.")
+        print(
+            f"질문 {n}건이 오류로 끝나 결과를 저장하지 않았습니다. 성공한 호출은 캐시에 있으므로 다시 실행하면 실패한 것만 새로 보냅니다."
+        )
     elif not args.no_save:
         print("저장:", save_run(run, settings.results_dir))
     print()
@@ -313,7 +359,9 @@ def main(argv: list[str] | None = None) -> int:
     fmt = lambda x: "-" if x is None else (f"{x * 100:.0f}%" if isinstance(x, float) and x <= 1 else str(x))
     for s in run["stages"]:
         m = s["metrics"]
-        print(f"{s['id']} {s['name']:<11}{fmt(m['accuracy']):>8}{fmt(m['hallucination_rate']):>8}{fmt(m['abstain_accuracy']):>9}{fmt(m['hit_at_3']):>8}{(m['mrr'] if m['mrr'] is not None else '-')!s:>7}{(m['latency_mean_ms'] or '-')!s:>10}{(m['cost_usd'] if m['cost_usd'] is not None else '-')!s:>9}")
+        print(
+            f"{s['id']} {s['name']:<11}{fmt(m['accuracy']):>8}{fmt(m['hallucination_rate']):>8}{fmt(m['abstain_accuracy']):>9}{fmt(m['hit_at_3']):>8}{(m['mrr'] if m['mrr'] is not None else '-')!s:>7}{(m['latency_mean_ms'] or '-')!s:>10}{(m['cost_usd'] if m['cost_usd'] is not None else '-')!s:>9}"
+        )
     return 0
 
 

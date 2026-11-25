@@ -3,6 +3,7 @@
 - fixed_chunks  : 글자 수로 기계적으로 자른다(1단계). 문장 중간에서 잘리고 어느 문서의 무엇인지 모른다.
 - heading_chunks: '## 소제목' 단위로 자르고, 조각 앞에 「문서 > 소제목」과 상태·개정일을 붙인다(2단계).
 """
+
 from __future__ import annotations
 
 import re
@@ -48,5 +49,7 @@ def heading_chunks(doc: Document) -> list[Chunk]:
         if not body:
             continue
         heading = m.group(1).strip()
-        out.append(Chunk(f"{doc.id}#{i + 1}", doc.id, doc.title, heading, f"「{doc.title} > {heading}」({meta})\n{body}"))
+        out.append(
+            Chunk(f"{doc.id}#{i + 1}", doc.id, doc.title, heading, f"「{doc.title} > {heading}」({meta})\n{body}")
+        )
     return out

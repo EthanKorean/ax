@@ -10,10 +10,15 @@ def _client(monkeypatch, data):
 
 
 def test_정상_응답은_생각_조각을_빼고_토큰을_합산한다(monkeypatch):
-    c = _client(monkeypatch, {
-        "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "생각", "thought": True}, {"text": " 답 "}]}}],
-        "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5, "thoughtsTokenCount": 7},
-    })
+    c = _client(
+        monkeypatch,
+        {
+            "candidates": [
+                {"finishReason": "STOP", "content": {"parts": [{"text": "생각", "thought": True}, {"text": " 답 "}]}}
+            ],
+            "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5, "thoughtsTokenCount": 7},
+        },
+    )
     r = c.complete(system="s", user="u")
     assert (r.text, r.input_tokens, r.output_tokens, r.refused) == ("답", 10, 12, False)
 

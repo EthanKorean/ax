@@ -1,4 +1,5 @@
 """규정집과 질문 세트가 서로 맞는지 검사한다. 질문을 잘못 만들면 모든 단계의 점수가 의미 없어진다."""
+
 from app.evalset import validate
 from app.scoring import norm
 

@@ -38,7 +38,9 @@ def test_score_unanswerable_outcomes():
 
 
 def test_correct_answer_with_abstain_phrase_still_correct():
-    assert score_answer(True, [["14만"]], [], "국내 14만원. 나머지는 규정집에서 확인되지 않습니다.").outcome == "correct"
+    assert (
+        score_answer(True, [["14만"]], [], "국내 14만원. 나머지는 규정집에서 확인되지 않습니다.").outcome == "correct"
+    )
 
 
 def test_has_trap_and_coverage_rank():

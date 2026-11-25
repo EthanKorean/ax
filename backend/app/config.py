@@ -1,4 +1,5 @@
 """환경변수에서 설정을 읽는다. 비밀(ANTHROPIC_API_KEY·GEMINI_API_KEY)은 환경변수로만 받고 어디에도 기록하지 않는다."""
+
 from __future__ import annotations
 
 import os
@@ -53,21 +54,29 @@ def _int(name: str, default: int) -> int:
 
 
 def load_settings() -> Settings:
-    mode = os.environ.get("AX_LLM", "").strip().lower() or "auto"  # .env 에 'AX_LLM=' 처럼 비워 두면 기본값(다른 설정과 같다)
+    mode = (
+        os.environ.get("AX_LLM", "").strip().lower() or "auto"
+    )  # .env 에 'AX_LLM=' 처럼 비워 두면 기본값(다른 설정과 같다)
     if mode not in ("auto", "claude", "gemini", "fake"):
         raise ValueError(f"AX_LLM 은 auto|claude|gemini|fake 중 하나여야 합니다: {mode}")
     keys = {"claude": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
     if mode == "auto":  # 키가 있으면 Claude, 없으면 Gemini, 둘 다 없으면 시연용 가짜 LLM(화면에 그렇게 표시된다)
         mode = next((m for m, k in keys.items() if os.environ.get(k)), "fake")
     elif mode in keys and not os.environ.get(keys[mode]):  # 키 없이 시작하면 질문마다 알 수 없는 500 오류가 난다
-        raise ValueError(f"AX_LLM={mode} 인데 {keys[mode]} 가 없습니다. ./scripts/init.sh --ask 로 키를 보관하거나 AX_LLM=fake 로 쓰세요.")
+        raise ValueError(
+            f"AX_LLM={mode} 인데 {keys[mode]} 가 없습니다. ./scripts/init.sh --ask 로 키를 보관하거나 AX_LLM=fake 로 쓰세요."
+        )
     effort = os.environ.get("AX_EFFORT", "").strip() or "medium"
     if effort not in EFFORTS:  # 틀린 값은 모든 호출이 400 으로 실패하므로 시작할 때 알린다
         raise ValueError(f"AX_EFFORT 는 {'|'.join(EFFORTS)} 중 하나여야 합니다: {effort}")
     model = os.environ.get("AX_MODEL", "").strip()
-    if mode == "gemini" and (not model or model.startswith("claude")):  # Claude 모델명이 남아 있으면 Gemini 에서 404 가 나므로 기본 모델을 쓴다
+    if mode == "gemini" and (
+        not model or model.startswith("claude")
+    ):  # Claude 모델명이 남아 있으면 Gemini 에서 404 가 나므로 기본 모델을 쓴다
         model = "gemini-2.5-flash"
-    elif mode != "gemini" and (not model or model.startswith("gemini")):  # 반대로 Gemini 모델명이 남아 있으면 Claude 에서 404 가 난다
+    elif mode != "gemini" and (
+        not model or model.startswith("gemini")
+    ):  # 반대로 Gemini 모델명이 남아 있으면 Claude 에서 404 가 난다
         model = "claude-opus-5-5"
     cache = os.environ.get("AX_CACHE_DIR", "").strip()
     return Settings(

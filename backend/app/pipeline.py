@@ -1,11 +1,12 @@
 """단계 0~4의 답변 파이프라인. 단계마다 한 가지씩만 더해서 전후 차이의 원인이 분명하게 보이게 한다.
 
-  0 LLM만          문서 없이 묻는다
-  1 기본 RAG       글자 수로 자른 조각 + 키워드(BM25) 검색 + 근거를 붙인다
-  2 구조 청킹      제목 단위로 자르고 「문서 > 제목」과 상태·개정일을 붙인다
-  3 질의 확장      Claude 가 질문을 규정 용어로 바꿔 검색어를 늘린다
-  4 근거 기반 답변  문서 밖 금지·폐기 문서 배제·출처 표기·'확인되지 않습니다' 판단 + 검색 점수 게이트
+0 LLM만          문서 없이 묻는다
+1 기본 RAG       글자 수로 자른 조각 + 키워드(BM25) 검색 + 근거를 붙인다
+2 구조 청킹      제목 단위로 자르고 「문서 > 제목」과 상태·개정일을 붙인다
+3 질의 확장      Claude 가 질문을 규정 용어로 바꿔 검색어를 늘린다
+4 근거 기반 답변  문서 밖 금지·폐기 문서 배제·출처 표기·'확인되지 않습니다' 판단 + 검색 점수 게이트
 """
+
 from __future__ import annotations
 
 import re
@@ -136,7 +137,11 @@ class Pipeline:
 
     def index(self, kind: str) -> Bm25Index:
         if kind not in self._indexes:
-            chunks = [c for d in self.docs for c in (fixed_chunks(d, FIXED_SIZE, FIXED_OVERLAP) if kind == "fixed" else heading_chunks(d))]
+            chunks = [
+                c
+                for d in self.docs
+                for c in (fixed_chunks(d, FIXED_SIZE, FIXED_OVERLAP) if kind == "fixed" else heading_chunks(d))
+            ]
             self._indexes[kind] = Bm25Index(chunks)
         return self._indexes[kind]
 
@@ -172,7 +177,9 @@ class Pipeline:
                 extra = parse_queries(expanded.text, question)
                 queries += extra
                 rankings += [index.search(q, CANDIDATES) for q in extra]
-                top1 = max([top1] + [r[0][1] for r in rankings[1:] if r])  # 게이트는 확장된 검색어까지 포함한 최고 점수로 판단한다
+                top1 = max(
+                    [top1] + [r[0][1] for r in rankings[1:] if r]
+                )  # 게이트는 확장된 검색어까지 포함한 최고 점수로 판단한다
             ranked = rrf_merge(rankings)[: self.top_k]
         sources = [
             Source(i, c.id, c.doc_id, c.doc_title, c.heading, c.text, round(score, 3))
@@ -183,12 +190,16 @@ class Pipeline:
 
         gated = spec.gate and self.gate_min_score is not None and top1 < self.gate_min_score
         if gated or (spec.strict and not sources):  # 근거가 될 만한 조각이 없으면 답변 호출은 하지 않는다
-            return self._finish(spec, question, ABSTAIN_SENTENCE, sources, queries, calls, max(retrieval_ms, 0), gated=True)
+            return self._finish(
+                spec, question, ABSTAIN_SENTENCE, sources, queries, calls, max(retrieval_ms, 0), gated=True
+            )
 
         contexts = None if spec.chunking is None else [s.text for s in sources]
         system = SYSTEM_PLAIN if spec.chunking is None else (SYSTEM_GROUNDED if spec.strict else SYSTEM_RAG)
         result = call(system, build_user_prompt(question, contexts), "answer")
-        return self._finish(spec, question, result.text, sources, queries, calls, max(retrieval_ms, 0), refused=result.refused)
+        return self._finish(
+            spec, question, result.text, sources, queries, calls, max(retrieval_ms, 0), refused=result.refused
+        )
 
     def _finish(
         self,

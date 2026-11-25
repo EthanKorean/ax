@@ -27,13 +27,37 @@ def test_load_latest_prefers_claude(tmp_path, docs, questions, settings):
 
 
 def test_aggregate_handles_errors(questions):
-    r = [{"qid": questions[0].id, "category": "x", "question": "q", "answerable": True, "outcome": "error", "error": "e", "answer": "", "sources": [], "queries": []}]
+    r = [
+        {
+            "qid": questions[0].id,
+            "category": "x",
+            "question": "q",
+            "answerable": True,
+            "outcome": "error",
+            "error": "e",
+            "answer": "",
+            "sources": [],
+            "queries": [],
+        }
+    ]
     assert aggregate(r, questions, "fake")["errors"] == 1
 
 
 def _row(qid, rank, sources):
-    return {"qid": qid, "category": "x", "question": "q", "answerable": True, "outcome": "wrong", "sources": sources, "queries": [],
-            "retrieval_rank": rank, "latency_ms": 1, "input_tokens": 0, "output_tokens": 0, "llm_calls": 1}
+    return {
+        "qid": qid,
+        "category": "x",
+        "question": "q",
+        "answerable": True,
+        "outcome": "wrong",
+        "sources": sources,
+        "queries": [],
+        "retrieval_rank": rank,
+        "latency_ms": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "llm_calls": 1,
+    }
 
 
 def test_aggregate_counts_questions_with_no_retrieved_chunks_as_misses(questions):
@@ -60,8 +84,12 @@ def test_retrieval_hit_and_citation_only_count_gold_documents(questions):
     from app.evaluate import _result_for
     from app.pipeline import Answer, Source
 
-    q = next(x for x in questions if x.id == "q19")  # 대리 승진 3년(09 문서). 노트북 교체 주기 3년(08 문서)은 근거가 아니다
-    other = Source(1, "08#1", "08-IT장비-소프트웨어-AI", "t", "노트북 교체", "교체 주기는 개발·데이터 직군 3년", 5.0, cited=True)
+    q = next(
+        x for x in questions if x.id == "q19"
+    )  # 대리 승진 3년(09 문서). 노트북 교체 주기 3년(08 문서)은 근거가 아니다
+    other = Source(
+        1, "08#1", "08-IT장비-소프트웨어-AI", "t", "노트북 교체", "교체 주기는 개발·데이터 직군 3년", 5.0, cited=True
+    )
     gold = Source(2, "09#2", q.gold_docs[0], "t", "승진", "사원에서 대리로 승진하려면 3년", 4.0)
     wrong_first = _result_for(q, Answer(0, q.question, "3년입니다 [1]", sources=[other, gold]), None)
     assert wrong_first["retrieval_rank"] == 2 and wrong_first["citation_ok"] is False

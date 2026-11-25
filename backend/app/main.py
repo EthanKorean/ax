@@ -3,6 +3,7 @@
 /api/ask 는 Claude 를 불러 비용이 들 수 있으므로 (1) 허용된 호스트 이름만 받고(DNS 리바인딩 방어), (2) 질문 길이와 단계 수를 제한하고,
 (3) 분당 호출 수를 제한한다.
 """
+
 from __future__ import annotations
 
 import time
@@ -93,17 +94,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/stages")
     def stages():
-        return [{"id": s.id, "name": s.name, "summary": s.summary, "uses_documents": s.chunking is not None, "expands_query": s.expand, "grounded": s.strict} for s in STAGES]
+        return [
+            {
+                "id": s.id,
+                "name": s.name,
+                "summary": s.summary,
+                "uses_documents": s.chunking is not None,
+                "expands_query": s.expand,
+                "grounded": s.strict,
+            }
+            for s in STAGES
+        ]
 
     @app.get("/api/docs")
     def list_docs():
-        return [{"id": d.id, "title": d.title, "status": d.status, "revised": d.revised, "active": d.is_active, "chars": len(d.text)} for d in docs]
+        return [
+            {
+                "id": d.id,
+                "title": d.title,
+                "status": d.status,
+                "revised": d.revised,
+                "active": d.is_active,
+                "chars": len(d.text),
+            }
+            for d in docs
+        ]
 
     @app.get("/api/docs/{doc_id}")
     def get_doc(doc_id: str):
         for d in docs:
             if d.id == doc_id:
-                return {"id": d.id, "title": d.title, "status": d.status, "revised": d.revised, "active": d.is_active, "text": d.text}
+                return {
+                    "id": d.id,
+                    "title": d.title,
+                    "status": d.status,
+                    "revised": d.revised,
+                    "active": d.is_active,
+                    "text": d.text,
+                }
         raise HTTPException(404, "문서를 찾을 수 없습니다")
 
     @app.get("/api/questions")
@@ -118,13 +146,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def eval_latest():
         run = load_latest(settings.results_dir)
         if run is None:
-            return JSONResponse(status_code=404, content={"error": "아직 평가 결과가 없습니다. scripts/eval.sh 로 만드세요."})
+            return JSONResponse(
+                status_code=404, content={"error": "아직 평가 결과가 없습니다. scripts/eval.sh 로 만드세요."}
+            )
         return run
 
     @app.post("/api/ask")
     def ask(req: AskRequest):
         if not limiter.allow():
-            return JSONResponse(status_code=429, content={"error": f"질문이 너무 잦습니다(분당 {ASKS_PER_MINUTE}회). 잠시 뒤에 다시 하세요."})
+            return JSONResponse(
+                status_code=429,
+                content={"error": f"질문이 너무 잦습니다(분당 {ASKS_PER_MINUTE}회). 잠시 뒤에 다시 하세요."},
+            )
 
         def one(stage_id: int) -> dict:
             try:

@@ -30,7 +30,9 @@ def test_stage3_expands_and_calls_llm_twice(pipe):
 def test_stage4_gate_skips_answer_call(docs):
     p = Pipeline(docs, FakeClient(), 4, 10_000.0)
     a = p.answer("재택근무는 주 몇 회 가능한가요?", 4)
-    assert a.gated and a.llm_calls == 1 and a.answer == ABSTAIN_SENTENCE and a.abstained  # 호출 1회는 질의 확장뿐, 답변 호출은 없다
+    assert (
+        a.gated and a.llm_calls == 1 and a.answer == ABSTAIN_SENTENCE and a.abstained
+    )  # 호출 1회는 질의 확장뿐, 답변 호출은 없다
 
 
 def test_stage4_no_match_abstains_without_answer_call(docs):
