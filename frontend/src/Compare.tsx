@@ -59,6 +59,7 @@ export function Compare({ prefill, onConsume, health }: { prefill: Prefill | nul
           {samples.map((s) => <button type="button" key={s.id} className="chip" disabled={busy} onClick={() => { setQuestion(s.question); void ask(s.question) }}>{s.question}</button>)}
         </div>
         {health?.llm.mode === 'claude' && <p className="muted small">실제 Claude 를 호출하므로 질문마다 비용이 듭니다(모델 {health.llm.model}). 같은 질문은 캐시에서 바로 돌려줍니다.</p>}
+        {health?.llm.mode === 'gemini' && <p className="muted small">실제 Gemini 를 호출합니다(모델 {health.llm.model}). 무료 등급은 분당·일일 요청 한도가 있어 느리거나 잠시 막힐 수 있습니다. 같은 질문은 캐시에서 바로 돌려줍니다.</p>}
       </form>
 
       {error && <div className="banner bad" role="alert">{error}</div>}
@@ -86,7 +87,7 @@ function StageCard({ a, info }: { a: AskAnswer; info?: StageInfo }) {
       <p className="sum">{info?.summary}</p>
       {ok.queries.length > 1 && <p className="queries"><b>확장된 검색어</b> {ok.queries.slice(1).join(' · ')}</p>}
       <div className="answer">
-        {ok.refused ? <em>Claude 안전 분류기가 이 질문을 거절했습니다.</em> : ok.answer || <em>(빈 답변)</em>}
+        {ok.refused ? <em>모델의 안전 장치가 이 질문을 거절했습니다.</em> : ok.answer || <em>(빈 답변)</em>}
       </div>
       <div className="tags">
         {ok.gated && <span className="tag">검색 점수가 낮아 답변 호출 생략</span>}

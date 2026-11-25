@@ -26,17 +26,23 @@ load_api_key() {
   # shellcheck disable=SC1091
   . ./scripts/lib/secrets.sh
   api_key_source=""
-  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then api_key_source="환경변수"; return 0; fi
+  local name
+  for name in ANTHROPIC_API_KEY GEMINI_API_KEY; do _load_one_key "$name"; done
+}
+
+_load_one_key() { # 이름 하나를 환경 또는 보관함에서 올린다. 올리면 api_key_source 를 채운다
+  local name="$1" cur v
+  cur="${!name:-}"
+  if [ -n "$cur" ]; then api_key_source="${api_key_source:-환경변수}"; return 0; fi
   [ -f "$VAULT_FILE" ] || return 0
-  local v
-  if ! v="$(vault_get ANTHROPIC_API_KEY 2>/dev/null)"; then
+  if ! v="$(vault_get "$name" 2>/dev/null)"; then
     vault_available || info "보관함을 풀지 못했습니다(DEK 가 없거나 다릅니다). ./scripts/init.sh --ask 로 다시 입력하세요. 지금은 가짜 LLM 으로 동작합니다."
     return 0
   fi
   if secret_invalid_reason "$v" 256 >/dev/null; then
-    export ANTHROPIC_API_KEY="$v"; api_key_source="보관함"
+    export "$name=$v"; api_key_source="${api_key_source:-보관함}"
   else
-    info "보관된 ANTHROPIC_API_KEY 가 규칙에 맞지 않아 쓰지 않습니다. ./scripts/init.sh --ask 로 다시 입력하세요."
+    info "보관된 $name 가 규칙에 맞지 않아 쓰지 않습니다. ./scripts/init.sh --ask 로 다시 입력하세요."
   fi
 }
 

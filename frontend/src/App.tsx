@@ -63,7 +63,7 @@ export function App() {
       {down && <div className="banner bad" role="alert">⚠ {down}</div>}
       {health?.llm.mode === 'fake' && (
         <div className="banner warn" role="status">
-          시연용 가짜 LLM으로 동작 중입니다. 화면은 쓸 수 있지만 <b>답변과 숫자는 실제 Claude 성능이 아닙니다.</b> 실제로 보려면 <code>./scripts/init.sh</code>로 API 키를 보관하세요.
+          시연용 가짜 LLM으로 동작 중입니다. 화면은 쓸 수 있지만 <b>답변과 숫자는 실제 LLM 성능이 아닙니다.</b> 실제로 보려면 <code>./scripts/init.sh</code>(Claude) 또는 <code>./scripts/vault.sh set GEMINI_API_KEY</code>(Gemini 무료 등급)로 API 키를 보관하세요.
         </div>
       )}
 

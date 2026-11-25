@@ -51,7 +51,7 @@ export function Evaluate() {
   }, [run])
 
   if (err) return <p className="muted">{err}</p>
-  if (empty) return <div className="emptybox"><h2>아직 평가 결과가 없습니다</h2><p>평가는 같은 질문 세트로 모든 단계를 돌리는 작업이라 터미널에서 실행합니다. 실제 Claude를 쓰면 예상 비용을 보여 주고 확인을 받습니다.</p><pre>./scripts/eval.sh</pre></div>
+  if (empty) return <div className="emptybox"><h2>아직 평가 결과가 없습니다</h2><p>평가는 같은 질문 세트로 모든 단계를 돌리는 작업이라 터미널에서 실행합니다. 실제 LLM을 쓰면 예상 비용을 보여 주고 확인을 받습니다.</p><pre>./scripts/eval.sh</pre></div>
   if (!run) return <p className="muted">불러오는 중…</p>
 
   const cur: StageRun = run.stages.find((s) => s.id === stage) ?? run.stages[run.stages.length - 1]
@@ -67,9 +67,9 @@ export function Evaluate() {
 
   return (
     <div className="eval">
-      {run.mode === 'fake' && <div className="banner warn">이 결과는 <b>시연용 가짜 LLM</b>으로 만든 것입니다. 실제 Claude 성능이 아닙니다.</div>}
+      {run.mode === 'fake' && <div className="banner warn">이 결과는 <b>시연용 가짜 LLM</b>으로 만든 것입니다. 실제 LLM 성능이 아닙니다.</div>}
       <p className="muted small">
-        {run.mode === 'claude' ? `모델 ${run.model} · effort ${run.effort}` : '가짜 LLM'} · 질문 {run.questions}개 · 문서 {run.corpus.documents}개 · 상위 {run.top_k}개 조각 · {new Date(run.created_at).toLocaleString('ko-KR')}
+        {run.mode === 'claude' ? `모델 ${run.model} · effort ${run.effort}` : run.mode === 'gemini' ? `Gemini 모델 ${run.model}` : '가짜 LLM'} · 질문 {run.questions}개 · 문서 {run.corpus.documents}개 · 상위 {run.top_k}개 조각 · {new Date(run.created_at).toLocaleString('ko-KR')}
       </p>
 
       <h2>단계별 전후 비교</h2>

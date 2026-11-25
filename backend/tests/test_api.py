@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+from app.config import Settings, load_settings
 from app.llm import LlmError
 from app.main import create_app
 
@@ -92,3 +92,17 @@ def test_invalid_effort_fails_at_startup(monkeypatch):
     monkeypatch.setenv("AX_EFFORT", "ultra")
     with pytest.raises(ValueError, match="AX_EFFORT"):
         load_settings()
+
+
+def test_gemini_모드는_키가_있을_때만_켜지고_claude_모델명이_남아도_기본_모델을_쓴다(monkeypatch):
+    for k in ("AX_MODEL", "AX_LLM", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("AX_LLM", "gemini")
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        load_settings()
+    monkeypatch.setenv("GEMINI_API_KEY", "x" * 20)
+    monkeypatch.setenv("AX_MODEL", "claude-opus-5-5")
+    s = load_settings()
+    assert (s.llm, s.model, s.effort_label, s.real) == ("gemini", "gemini-2.5-flash", None, True)
+    monkeypatch.setenv("AX_LLM", "auto")
+    assert load_settings().llm == "gemini"  # Claude 키가 없고 Gemini 키만 있으면 자동으로 gemini

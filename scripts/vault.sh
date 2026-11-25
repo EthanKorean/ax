@@ -29,7 +29,7 @@ case "${1:-}" in
     fi
     # init.sh 가 쓰는 키는 init 과 같은 규칙으로 검사한다.
     case "$k" in
-      ANTHROPIC_API_KEY)
+      ANTHROPIC_API_KEY|GEMINI_API_KEY)
         reason="$(secret_invalid_reason "$v" 256)" || { echo "[vault] $k: $reason" >&2; exit 1; } ;;
     esac
     vault_set "$k" "$v"

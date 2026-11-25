@@ -23,7 +23,16 @@ trap "exit 130" INT; trap "exit 143" TERM; trap cleanup EXIT  # INT/TERM 은 종
 (cd backend && exec .venv/bin/python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port "$AX_BACKEND_PORT") & pids="$!"
 (cd frontend && exec npx vite) & pids="$pids $!"
 
-mode="가짜 LLM(시연용)"; [ -n "${ANTHROPIC_API_KEY:-}" ] && [ "${AX_LLM:-auto}" != fake ] && mode="Claude(${AX_MODEL:-claude-opus-5-5}), 키: ${api_key_source:-환경변수}"
+mode="가짜 LLM(시연용)"
+if [ "${AX_LLM:-auto}" != fake ]; then
+  if [ "${AX_LLM:-auto}" = gemini ] || { [ "${AX_LLM:-auto}" = auto ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -n "${GEMINI_API_KEY:-}" ]; }; then
+    gm="${AX_MODEL:-}"; case "$gm" in ""|claude*) gm=gemini-2.5-flash ;; esac
+    mode="Gemini($gm), 키: ${api_key_source:-환경변수}"
+  elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    cm="${AX_MODEL:-}"; case "$cm" in ""|gemini*) cm=claude-opus-5-5 ;; esac
+    mode="Claude($cm), 키: ${api_key_source:-환경변수}"
+  fi
+fi
 info "LLM: $mode"
 info "화면: http://localhost:$AX_FRONTEND_PORT   (끄기: Ctrl+C)"
 # 둘 중 하나가 죽으면(예: 백엔드가 시작하다 실패) 화면만 덩그러니 남지 않게 함께 끈다. bash 3.2 에는 wait -n 이 없다.

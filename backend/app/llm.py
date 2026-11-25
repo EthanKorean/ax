@@ -1,4 +1,4 @@
-"""LLM 호출 계층. 실제 Claude, 시험용 가짜(fake), 디스크 캐시 세 가지.
+"""LLM 호출 계층. 실제 Claude, 무료 등급이 있는 Gemini, 시험용 가짜(fake), 디스크 캐시.
 
 Claude 호출은 공식 SDK(anthropic)만 쓴다. 모델은 기본 claude-opus-5-5, 생각(thinking)은 모델이 알아서 하는 적응형이고
 깊이는 output_config.effort 로만 조절한다(claude-opus-5-5 는 생각을 끌 수 없다). 안전 분류기가 요청을 거절(refusal)하면
@@ -119,6 +119,103 @@ class ClaudeClient:
         if resp.stop_reason == "max_tokens":  # 답이 잘렸거나 생각에 토큰을 다 썼다. 정상 답처럼 채점·캐시하지 않는다.
             raise LlmError("truncated", f"답변이 길이 제한({self.max_tokens} 토큰)에서 잘렸습니다. 다시 시도하거나 AX_EFFORT 를 낮춰 보세요.")
         text = "".join(b.text for b in resp.content if b.type == "text").strip()
+        return LlmResult(text=text, **base)
+
+
+class GeminiClient:
+    """Google Gemini(무료 등급 있음). 의존성을 늘리지 않으려고 표준 라이브러리(urllib)로 REST 를 직접 호출한다.
+
+    무료 등급은 분당 요청 수 제한이 있어 429 를 받으면 안내된 시간만큼 기다렸다가 몇 번 다시 시도한다.
+    """
+
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    def __init__(self, model: str, api_key: str, max_tokens: int = 8192, retries: int = 5, timeout: float = 120.0):
+        self.model = model
+        self.max_tokens = max_tokens
+        self.retries = retries
+        self.timeout = timeout
+        self._key = api_key
+
+    def cache_id(self) -> str:
+        return f"gemini|{self.model}|{self.max_tokens}"
+
+    def _post(self, body: dict) -> dict:
+        import urllib.error
+        import urllib.request
+
+        req = urllib.request.Request(
+            self.URL.format(model=self.model),
+            data=json.dumps(body).encode(),
+            headers={"content-type": "application/json", "x-goog-api-key": self._key},
+        )
+        for attempt in range(self.retries + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    return json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = json.loads(e.read()).get("error", {}).get("message", "")
+                except (OSError, ValueError, AttributeError):
+                    pass
+                if e.code == 429 and attempt < self.retries and not re.search(r"PerDay|limit: 0", detail):  # 일일 한도·무료 등급 없음은 기다려도 풀리지 않는다
+                    m = re.search(r"retry in ([\d.]+)s", detail)
+                    time.sleep(min(float(m.group(1)) + 1 if m else 15.0 * (attempt + 1), 90.0))
+                    continue
+                if e.code == 429:
+                    raise LlmError("rate_limit", "Gemini 무료 한도(분당/일일 요청 수)에 걸렸습니다. 잠시 뒤 다시 시도하세요(캐시된 요청은 다시 보내지 않습니다).") from None
+                if e.code == 401 or (e.code in (400, 403) and ("API key" in detail or "API_KEY" in detail)):
+                    raise LlmError("auth", "Gemini API 키가 올바르지 않거나 권한이 없습니다. scripts/vault.sh set GEMINI_API_KEY 로 다시 보관하세요.") from None
+                if e.code == 404:
+                    raise LlmError("model", f"모델을 찾을 수 없습니다: {self.model} (AX_MODEL 을 확인하세요)") from None
+                if e.code == 403:
+                    raise LlmError("permission", f"이 키로는 요청할 수 없습니다: {detail}") from None
+                if e.code == 400:
+                    raise LlmError("bad_request", f"요청이 거부되었습니다: {detail}") from None
+                kind = "server" if e.code >= 500 else "api"
+                if kind == "server" and attempt < self.retries:
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                raise LlmError(kind, f"Gemini API 오류({e.code}): {detail}") from None
+            except TimeoutError:
+                raise LlmError("timeout", "Gemini 응답이 시간 안에 오지 않았습니다. 다시 시도하세요.") from None
+            except (urllib.error.URLError, OSError) as e:
+                if isinstance(getattr(e, "reason", None), TimeoutError):  # 연결 단계의 시간 초과는 URLError 로 감싸져 온다
+                    raise LlmError("timeout", "Gemini 응답이 시간 안에 오지 않았습니다. 다시 시도하세요.") from None
+                raise LlmError("connection", "Gemini 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.") from None
+            except ValueError:
+                raise LlmError("api", "Gemini 응답을 해석하지 못했습니다.") from None
+        raise LlmError("api", "Gemini 호출에 실패했습니다.")  # 도달하지 않는다
+
+    def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"maxOutputTokens": self.max_tokens},
+        }
+        start = time.perf_counter()
+        data = self._post(body)
+        ms = int((time.perf_counter() - start) * 1000)
+        usage = data.get("usageMetadata") or {}
+        base = dict(
+            input_tokens=int(usage.get("promptTokenCount") or 0),
+            output_tokens=int((usage.get("candidatesTokenCount") or 0) + (usage.get("thoughtsTokenCount") or 0)),
+            model=data.get("modelVersion") or self.model,
+            latency_ms=ms,
+        )
+        cands = data.get("candidates") or []
+        if not cands:  # 프롬프트가 안전 필터에 막힌 경우
+            if (data.get("promptFeedback") or {}).get("blockReason"):
+                return LlmResult(text="", refused=True, **base)
+            raise LlmError("api", "Gemini 가 빈 응답을 돌려줬습니다.")
+        c = cands[0]
+        reason = c.get("finishReason", "")
+        if reason in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"):
+            return LlmResult(text="", refused=True, **base)
+        if reason == "MAX_TOKENS":
+            raise LlmError("truncated", f"답변이 길이 제한({self.max_tokens} 토큰)에서 잘렸습니다. 다시 시도하세요.")
+        text = "".join(p.get("text", "") for p in (c.get("content") or {}).get("parts", []) if not p.get("thought")).strip()
         return LlmResult(text=text, **base)
 
 

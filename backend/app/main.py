@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {
             "status": "ok",
-            "llm": {"mode": settings.llm, "model": settings.model if settings.llm == "claude" else "fake", "effort": settings.effort if settings.llm == "claude" else None},
+            "llm": {"mode": settings.llm, "model": settings.model_label, "effort": settings.effort_label},
             "documents": len(docs),
             "questions": len(questions),
             "stages": len(STAGES),

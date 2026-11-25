@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +17,7 @@ from pathlib import Path
 from .config import Settings, load_settings
 from .corpus import Document, load_documents
 from .evalset import EvalQuestion, load_questions, validate
-from .llm import CachedClient, ClaudeClient, FakeClient, LlmClient, LlmError, LlmResult, estimate_cost
+from .llm import CachedClient, ClaudeClient, FakeClient, GeminiClient, LlmClient, LlmError, LlmResult, estimate_cost
 from .pipeline import STAGE_BY_ID, STAGES, Answer, Pipeline
 from .scoring import coverage_rank, covers, score_answer
 
@@ -169,7 +170,7 @@ def run_eval(
                 "name": spec.name,
                 "summary": spec.summary,
                 "has_citations": spec.strict,
-                "metrics": aggregate(results, questions, settings.model if settings.llm == "claude" else "fake", spec.chunking is not None),
+                "metrics": aggregate(results, questions, settings.model_label, spec.chunking is not None),
                 "results": results,
             }
         )
@@ -179,8 +180,8 @@ def run_eval(
         "run_id": datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"),
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "mode": settings.llm,
-        "model": settings.model if settings.llm == "claude" else "fake",
-        "effort": settings.effort if settings.llm == "claude" else None,
+        "model": settings.model_label,
+        "effort": settings.effort_label,
         "top_k": settings.top_k,
         "gate_min_score": pipeline.gate_min_score,
         "corpus": {"documents": len(pipeline.docs), "characters": sum(len(d.text) for d in pipeline.docs)},
@@ -201,7 +202,7 @@ def load_latest(results_dir: Path) -> dict | None:
     if not results_dir.is_dir():
         return None
     files = sorted(results_dir.glob("*.json"))
-    for want in ("claude", "fake"):
+    for want in ("claude", "gemini", "fake"):
         for p in reversed([f for f in files if f.stem.endswith(f"-{want}")]):
             try:
                 return json.loads(p.read_text(encoding="utf-8"))
@@ -211,9 +212,9 @@ def load_latest(results_dir: Path) -> dict | None:
 
 
 def build_llm(settings: Settings) -> LlmClient:
-    if settings.llm != "claude":  # 가짜 LLM 은 무료이고 즉시 답하므로 캐시하지 않는다(코드를 고친 뒤 옛 답이 남는 것도 막는다)
+    if not settings.real:  # 가짜 LLM 은 무료이고 즉시 답하므로 캐시하지 않는다(코드를 고친 뒤 옛 답이 남는 것도 막는다)
         return FakeClient()
-    inner = ClaudeClient(settings.model, settings.effort)
+    inner = GeminiClient(settings.model, os.environ["GEMINI_API_KEY"]) if settings.llm == "gemini" else ClaudeClient(settings.model, settings.effort)
     return CachedClient(inner, settings.cache_dir) if settings.cache_dir else inner
 
 
@@ -251,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="단계별 RAG 평가")
     ap.add_argument("--stages", default="0,1,2,3,4")
     ap.add_argument("--limit", type=int, default=0, help="앞에서 N개 질문만(시험용)")
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=0, help="동시 호출 수(기본: Claude 4, Gemini 무료 등급은 한도 때문에 1)")
     ap.add_argument("--yes", action="store_true", help="비용 확인 없이 실행")
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
@@ -276,13 +277,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     from .gate import GATE_MIN_SCORE
 
-    if settings.llm == "claude":
+    if settings.real:
         est = estimate_run(docs, questions, stage_ids, settings, GATE_MIN_SCORE)
+        name = "Claude" if settings.llm == "claude" else "Gemini"
         cost = "알 수 없음(모델 가격표에 없음)" if est["cost_usd"] is None else f"약 ${est['cost_usd']:.2f}"
-        print(f"[예상] Claude 호출 최대 {est['calls']}회, 입력 약 {est['input_tokens']:,} 토큰, 출력 약 {est['output_tokens']:,} 토큰, 비용 {cost}")
-        print("       (모델 {0}, effort {1}. 캐시에 있는 요청은 다시 보내지 않으므로 실제로는 더 적을 수 있습니다)".format(settings.model, settings.effort))
+        if settings.llm == "gemini":
+            cost = "무료 등급이면 0원(분당·일일 요청 한도가 있어 오래 걸리거나 중간에 멈출 수 있음. 유료 결제를 켰다면 과금됨)"
+        print(f"[예상] {name} 호출 최대 {est['calls']}회, 입력 약 {est['input_tokens']:,} 토큰, 출력 약 {est['output_tokens']:,} 토큰, 비용 {cost}")
+        print("       (모델 {0}, effort {1}. 캐시에 있는 요청은 다시 보내지 않으므로 실제로는 더 적을 수 있습니다)".format(settings.model, settings.effort_label or "-"))
         if not args.yes:
-            if not sys.stdin.isatty() or input("실제 비용이 듭니다. 실행할까요? [y/N] ").strip().lower() != "y":
+            if not sys.stdin.isatty() or input("실제 호출을 합니다. 실행할까요? [y/N] ").strip().lower() != "y":
                 print("취소했습니다. (--yes 를 주면 확인 없이 실행합니다)")
                 return 1
     llm = build_llm(settings)
@@ -294,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
         done["n"] += 1
         print(f"  [{done['n']:>3}] 단계 {sid} {qid} {outcome}", flush=True)
 
-    run = run_eval(pipeline, questions, stage_ids, settings, workers=max(1, args.workers), progress=progress)
+    run = run_eval(pipeline, questions, stage_ids, settings, workers=max(1, args.workers or (1 if settings.llm == "gemini" else 4)), progress=progress)
     partial = bool(args.limit) or stage_ids != [s.id for s in STAGES]
     if partial:  # 일부 질문·단계만 돌린 시험용 결과가 평가 화면의 '최근 결과'(51문항, 전 단계)를 덮어쓰지 않게 한다
         print("일부 질문·단계만 실행했으므로 저장하지 않았습니다(평가 화면은 전체 실행 결과만 읽습니다).")
