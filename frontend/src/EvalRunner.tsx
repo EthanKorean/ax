@@ -15,25 +15,28 @@ interface Status {
   done: number
   total: number
   message: string
+  mode: 'claude' | 'gemini' | 'fake' | null // 이 작업을 돌린 종류. 끝나면 이 종류의 결과를 불러온다
 }
 
 const won = (usd: number | null) => (usd == null ? '알 수 없음' : `약 $${usd.toFixed(2)}`)
 
 /** 평가를 화면에서 실행한다. 모델이 바뀔 수 있어 예상을 새로 받아 오고, 돈이 드는 경우 확인을 받는다. */
-export function EvalRunner({ health, onDone }: { health: Health | null; onDone: () => void }) {
+export function EvalRunner({ health, onDone }: { health: Health | null; onDone: (mode?: string) => void }) {
   const [estimate, setEstimate] = useState<Estimate | null>(null)
-  const [status, setStatus] = useState<Status>({ state: 'idle', done: 0, total: 0, message: '' })
+  const [status, setStatus] = useState<Status>({ state: 'idle', done: 0, total: 0, message: '', mode: null })
   const [error, setError] = useState<string | null>(null)
   const finished = useRef(false)
+  const sawRunning = useRef(false) // 이 화면에서 실행을 지켜본 경우만 방금 돌린 종류의 결과로 바꾼다(탭을 다시 열 때 옛 결과로 덮지 않게)
 
   const refreshStatus = useCallback(
     () =>
       api<Status>('/api/eval/status')
         .then((s) => {
           setStatus(s)
-          if (s.state === 'done' && !finished.current) {
+          if (s.state === 'running') sawRunning.current = true
+          if (s.state === 'done' && sawRunning.current && !finished.current) {
             finished.current = true
-            onDone()
+            onDone(s.mode ?? undefined)
           }
         })
         .catch(() => undefined),
@@ -61,16 +64,25 @@ export function EvalRunner({ health, onDone }: { health: Health | null; onDone: 
 
   const start = async () => {
     if (!estimate || !fresh) return
-    if (estimate.mode === 'claude') {
-      const ok = window.confirm(
-        `실제 Claude 를 ${estimate.calls}회 호출합니다. 예상 비용 ${won(estimate.cost_usd)}. 실행할까요?`,
+    if (estimate.mode !== 'fake') {
+      // 실제 모델 호출은 돈이 들 수 있으므로 매번 확인한다(Gemini 는 무료 등급이면 0원, 유료 키면 과금)
+      const cost =
+        estimate.mode === 'claude'
+          ? `예상 비용 ${won(estimate.cost_usd)}.`
+          : '무료 등급이면 비용이 없지만, 유료 키라면 과금됩니다.'
+      if (
+        !window.confirm(
+          `실제 ${estimate.mode === 'claude' ? 'Claude' : 'Gemini'} 를 ${estimate.calls}회 호출합니다. ${cost} 실행할까요?`,
+        )
       )
-      if (!ok) return
+        return
     }
     setError(null)
     finished.current = false
     try {
-      setStatus(await api<Status>('/api/eval/start', {}))
+      const s = await api<Status>('/api/eval/start', {})
+      sawRunning.current = true // 시작이 받아들여진 뒤에만(거절됐을 때 옛 'done' 상태로 결과를 바꾸지 않게)
+      setStatus(s)
     } catch (e) {
       setError((e as Error).message)
     }

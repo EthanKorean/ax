@@ -22,7 +22,7 @@ class EvalJob:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self.state = {"state": "idle", "done": 0, "total": 0, "message": "", "started_at": None}
+        self.state = {"state": "idle", "done": 0, "total": 0, "message": "", "started_at": None, "mode": None}
 
     def status(self) -> dict:
         with self._lock:
@@ -38,7 +38,14 @@ class EvalJob:
             if self.state["state"] == "running":
                 return False
             total = len(STAGES) * len(self.questions)
-            self.state = {"state": "running", "done": 0, "total": total, "message": "", "started_at": time.time()}
+            self.state = {
+                "state": "running",
+                "done": 0,
+                "total": total,
+                "message": "",
+                "started_at": time.time(),
+                "mode": settings.llm,
+            }
             self._stop.clear()
         self._thread = threading.Thread(target=self._run, args=(settings,), daemon=True)
         self._thread.start()

@@ -20,6 +20,7 @@ from .corpus import Document, load_documents
 from .evalset import EvalQuestion, load_questions, validate
 from .llm import CachedClient, ClaudeClient, FakeClient, GeminiClient, LlmClient, LlmError, LlmResult, estimate_cost
 from .pipeline import STAGE_BY_ID, STAGES, Answer, Pipeline
+from .providers import PROVIDERS
 from .scoring import coverage_rank, covers, score_answer
 
 
@@ -166,7 +167,7 @@ def run_eval(
             try:
                 a = pipeline.answer(q.question, sid)
                 # 안전 분류기 거절은 빈 답이라 '지어냄/틀림'으로 채점되면 할루시네이션 비율이 부풀려진다. 오류로 두어 지표에서 뺀다.
-                r = _result_for(q, None, "Claude 안전 분류기가 거절했습니다") if a.refused else _result_for(q, a, None)
+                r = _result_for(q, None, "모델의 안전 분류기가 거절했습니다") if a.refused else _result_for(q, a, None)
             except LlmError as e:
                 r = _result_for(q, None, e.message)
             if progress:
@@ -216,12 +217,13 @@ def save_run(run: dict, results_dir: Path) -> Path:
     return path
 
 
-def load_latest(results_dir: Path) -> dict | None:
-    """가장 최근 결과. 실제 Claude 로 잰 결과가 있으면 그것을 우선한다(가짜 LLM 결과는 화면 시연용)."""
+def load_latest(results_dir: Path, mode: str | None = None) -> dict | None:
+    """가장 최근 결과. mode 를 주면 그 종류(claude/gemini/fake) 중에서만 찾는다(방금 돌린 결과를 보여 줄 때).
+    주지 않으면 실제 Claude 로 잰 결과를 우선한다(가짜 LLM 결과는 화면 시연용)."""
     if not results_dir.is_dir():
         return None
     files = sorted(results_dir.glob("*.json"))
-    for want in ("claude", "gemini", "fake"):
+    for want in (mode,) if mode else ("claude", "gemini", "fake"):
         for p in reversed([f for f in files if f.stem.endswith(f"-{want}")]):
             try:
                 return json.loads(p.read_text(encoding="utf-8"))
@@ -318,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if settings.real:
         est = estimate_run(docs, questions, stage_ids, settings, GATE_MIN_SCORE)
-        name = "Claude" if settings.llm == "claude" else "Gemini"
+        name = PROVIDERS[settings.llm]["name"]
         cost = "알 수 없음(모델 가격표에 없음)" if est["cost_usd"] is None else f"약 ${est['cost_usd']:.2f}"
         if settings.llm == "gemini":
             cost = "무료 등급이면 0원(분당·일일 요청 한도가 있어 오래 걸리거나 중간에 멈출 수 있음. 유료 결제를 켰다면 과금됨)"

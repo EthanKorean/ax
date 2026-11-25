@@ -128,8 +128,8 @@ export function Evaluate({ health }: { health: Health | null }) {
   const [stage, setStage] = useState(4)
   const [filter, setFilter] = useState<'all' | 'bad' | 'fixed' | 'regressed'>('bad')
 
-  const load = useCallback(() => {
-    api<EvalRun>('/api/eval/latest')
+  const load = useCallback((mode?: string) => {
+    api<EvalRun>(mode ? `/api/eval/latest?mode=${encodeURIComponent(mode)}` : '/api/eval/latest')
       .then((r) => {
         setRun(r)
         setEmpty(false)
@@ -139,7 +139,7 @@ export function Evaluate({ health }: { health: Health | null }) {
         else setErr(e.message)
       })
   }, [])
-  useEffect(load, [load])
+  useEffect(() => load(), [load])
 
   const cats = useMemo(() => {
     if (!run) return []

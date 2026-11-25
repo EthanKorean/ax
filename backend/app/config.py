@@ -9,7 +9,8 @@ from pathlib import Path
 from .providers import DEFAULT_MODEL, KEY_ENV
 
 ROOT = Path(__file__).resolve().parents[2]  # 저장소 루트
-AUTO_ORDER = ("claude", "gemini")  # AX_LLM=auto 일 때 키가 있는 제공자를 고르는 순서(화면의 나열 순서와 무관하게 Claude 가 먼저)
+# AX_LLM=auto 일 때 키가 있는 제공자를 고르는 순서(화면의 나열 순서와 무관하게 Claude 가 먼저)
+AUTO_ORDER = ("claude", "gemini")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 

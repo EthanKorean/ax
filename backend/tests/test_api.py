@@ -216,3 +216,13 @@ def test_auto_는_두_키가_모두_있으면_claude_를_고른다(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x" * 20)
     monkeypatch.setenv("GEMINI_API_KEY", "y" * 20)
     assert load_settings().llm == "claude"
+
+
+def test_최근_결과는_mode_를_주면_그_종류만_찾는다(tmp_path):
+    from app.evaluate import load_latest, save_run
+
+    save_run({"run_id": "20260101-000000", "mode": "claude", "marker": "c"}, tmp_path)
+    save_run({"run_id": "20260102-000000", "mode": "gemini", "marker": "g"}, tmp_path)
+    assert load_latest(tmp_path)["marker"] == "c"  # 기본: 실제 Claude 결과 우선
+    assert load_latest(tmp_path, "gemini")["marker"] == "g"  # 방금 돌린 종류를 지정하면 그 결과
+    assert load_latest(tmp_path, "fake") is None

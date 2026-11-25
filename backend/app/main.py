@@ -184,12 +184,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         key = api_key or keys.get(req.provider)
         if p["key_env"] and not key:
             return JSONResponse(status_code=400, content={"error": f"{p['name']} API 키를 입력하세요."})
-        new = replace(cur["settings"], llm=req.provider, model=model)
         with switch_lock:
             if eval_job.running:  # 평가가 시작되는 순간과 겹치지 않게 잠금 안에서 확인한다
                 return JSONResponse(
                     status_code=409, content={"error": "평가가 진행 중이라 지금은 모델을 바꿀 수 없습니다."}
                 )
+            new = replace(cur["settings"], llm=req.provider, model=model)
             if req.provider != "fake":  # 키가 맞는지 아주 짧게 한 번 불러 본다(캐시 없이)
                 probe = build_llm(new, key, cached=False)
                 if hasattr(probe, "retries"):  # 무료 등급 한도에 걸려도 몇 분씩 붙잡지 않고 바로 알린다
@@ -300,8 +300,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return [asdict(x) for x in load_lessons(settings.lessons_dir)]
 
     @app.get("/api/eval/latest")
-    def eval_latest():
-        run = load_latest(settings.results_dir)
+    def eval_latest(mode: str | None = None):
+        run = load_latest(settings.results_dir, mode if mode in ("claude", "gemini", "fake") else None)
         if run is None:
             return JSONResponse(
                 status_code=404, content={"error": "아직 평가 결과가 없습니다. scripts/eval.sh 로 만드세요."}
