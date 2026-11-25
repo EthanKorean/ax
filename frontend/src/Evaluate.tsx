@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError } from './api'
 import { EvalRunner } from './EvalRunner'
 import { ms, num, pct, usd } from './format'
-import type { EvalRun, Health, Metrics, QResult, StageRun } from './types'
+import type { EvalRun, EvalStatus, Health, Metrics, QResult, StageRun } from './types'
 
 type Key = keyof Metrics
 interface Col {
@@ -121,7 +121,7 @@ function EvalIntro({ questions }: { questions?: number }) {
   )
 }
 
-export function Evaluate({ health }: { health: Health | null }) {
+export function Evaluate({ health, liveEval }: { health: Health | null; liveEval?: EvalStatus | null }) {
   const [run, setRun] = useState<EvalRun | null>(null)
   const [empty, setEmpty] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -153,7 +153,7 @@ export function Evaluate({ health }: { health: Health | null }) {
       <div className="eval">
         <EvalIntro questions={health?.questions} />
         <h2>아직 평가 결과가 없습니다</h2>
-        <EvalRunner health={health} onDone={load} />
+        <EvalRunner health={health} live={liveEval} onDone={load} />
       </div>
     )
   if (!run) return <p className="muted">불러오는 중…</p>
@@ -176,7 +176,7 @@ export function Evaluate({ health }: { health: Health | null }) {
       <EvalIntro questions={run.questions} />
       <details className="rerun">
         <summary>다시 평가하기(모델이나 단계를 바꿨을 때만)</summary>
-        <EvalRunner health={health} onDone={load} />
+        <EvalRunner health={health} live={liveEval} onDone={load} />
       </details>
       {run.mode === 'fake' && (
         <div className="banner warn">

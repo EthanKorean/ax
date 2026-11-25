@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -15,8 +16,9 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from threading import Lock
+from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -118,13 +120,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     keys = {
         p: os.environ[v["key_env"]] for p, v in PROVIDERS.items() if v["key_env"] and os.environ.get(v["key_env"])
     }  # 메모리에만 둔다
+    frontend_port = int(os.environ.get("AX_FRONTEND_PORT") or 7100)  # 웹소켓은 이 포트의 화면에서 온 접속만 받는다
     llm = SwitchableClient(build_llm(settings))
     pipeline = Pipeline(docs, llm, settings.top_k, GATE_MIN_SCORE)
     for kind in ("fixed", "heading"):  # 첫 요청에서 단계 2~4 가 같은 색인을 동시에 만들지 않도록 미리 만든다
         pipeline.index(kind)
     limiter = _RateLimit(ASKS_PER_MINUTE)
     switch_limiter = _RateLimit(10)
-    eval_job = EvalJob(pipeline, questions)
+    eval_job = EvalJob(docs, llm, questions, settings.top_k, GATE_MIN_SCORE)
     initial = (settings, dict(keys))  # 초기화 버튼이 되돌아갈 처음 상태(환경변수·보관함 기준)
     switch_lock = Lock()  # 동시에 바꾸면 llm 과 cur 가 서로 다른 설정을 가리킬 수 있어 한 번에 하나만 처리한다
 
@@ -217,6 +220,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             keys.clear()
             keys.update(first_keys)
         return llm_options()
+
+    @app.websocket("/ws/status")
+    async def ws_status(ws: WebSocket):
+        """서버 상태(모델·평가 진행)를 1초마다 밀어 준다. 끊기면 화면이 서버가 꺼진 것을 바로 안다(핑 역할).
+
+        다른 사이트의 페이지가 로컬 서버에 몰래 접속하지 못하게 Origin 의 호스트가 로컬일 때만 받는다."""
+        origin = ws.headers.get("origin")
+        o = urlparse(origin) if origin else None
+        if o and (o.hostname not in ("localhost", "127.0.0.1") or o.port != frontend_port):
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        try:
+            while True:
+                await ws.send_json({"health": health(), "eval": eval_job.status()})
+                await asyncio.sleep(1.0)
+        except (WebSocketDisconnect, RuntimeError):
+            pass  # 화면이 닫히면 조용히 끝낸다
 
     @app.get("/api/stages")
     def stages():

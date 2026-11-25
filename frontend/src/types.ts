@@ -107,6 +107,16 @@ export interface SceneResult {
   answers: SceneAnswer[]
 }
 
+/** 화면에서 시작한 평가 작업의 상태(서버가 웹소켓으로도 밀어 준다). */
+export interface EvalStatus {
+  state: 'idle' | 'running' | 'done' | 'error' | 'cancelled'
+  done: number
+  total: number
+  message: string
+  mode: 'claude' | 'gemini' | 'fake' | null // 이 작업을 돌린 종류. 끝나면 이 종류의 결과를 불러온다
+  started_at?: number | null // 작업을 시작한 시각. 이전 작업의 상태와 구분하는 데 쓴다
+}
+
 // ---------------------------------------------------------------- LLM 설정
 
 export interface LlmProvider {

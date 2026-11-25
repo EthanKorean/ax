@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import type { Health } from './types'
+import type { EvalStatus, Health } from './types'
 
 interface Estimate {
   calls: number
@@ -10,48 +10,64 @@ interface Estimate {
   questions: number
   stages: number
 }
-interface Status {
-  state: 'idle' | 'running' | 'done' | 'error' | 'cancelled'
-  done: number
-  total: number
-  message: string
-  mode: 'claude' | 'gemini' | 'fake' | null // 이 작업을 돌린 종류. 끝나면 이 종류의 결과를 불러온다
-}
-
 const won = (usd: number | null) => (usd == null ? '알 수 없음' : `약 $${usd.toFixed(2)}`)
 
 /** 평가를 화면에서 실행한다. 모델이 바뀔 수 있어 예상을 새로 받아 오고, 돈이 드는 경우 확인을 받는다. */
-export function EvalRunner({ health, onDone }: { health: Health | null; onDone: (mode?: string) => void }) {
+export function EvalRunner({
+  health,
+  live,
+  onDone,
+}: {
+  health: Health | null
+  live?: EvalStatus | null // 서버가 웹소켓으로 밀어 주는 평가 상태(없으면 직접 물어본다)
+  onDone: (mode?: string) => void
+}) {
   const [estimate, setEstimate] = useState<Estimate | null>(null)
-  const [status, setStatus] = useState<Status>({ state: 'idle', done: 0, total: 0, message: '', mode: null })
+  const [status, setStatus] = useState<EvalStatus>({ state: 'idle', done: 0, total: 0, message: '', mode: null })
   const [error, setError] = useState<string | null>(null)
   const finished = useRef(false)
+  const runStart = useRef<number | null>(null)
   const sawRunning = useRef(false) // 이 화면에서 실행을 지켜본 경우만 방금 돌린 종류의 결과로 바꾼다(탭을 다시 열 때 옛 결과로 덮지 않게)
 
-  const refreshStatus = useCallback(
-    () =>
-      api<Status>('/api/eval/status')
-        .then((s) => {
-          setStatus(s)
-          if (s.state === 'running') sawRunning.current = true
-          if (s.state === 'done' && sawRunning.current && !finished.current) {
-            finished.current = true
-            onDone(s.mode ?? undefined)
-          }
-        })
-        .catch(() => undefined),
+  // 새 상태를 반영한다. 이 화면에서 실행을 지켜본 뒤 끝났을 때만 방금 돌린 종류의 결과를 불러온다.
+  const apply = useCallback(
+    (s: EvalStatus) => {
+      const sameRun = (s.started_at ?? null) === runStart.current
+      // 이 화면이 지켜보는 실행이 정해졌는데 다른 실행의 상태(시작 직후 늦게 온 이전 실행의 'done')가 오면 무시한다
+      if (s.state !== 'running' && runStart.current !== null && !sameRun) return
+      setStatus(s)
+      if (s.state === 'running') {
+        sawRunning.current = true
+        runStart.current = s.started_at ?? null // 이 작업이 어느 실행인지 기억한다
+      }
+      // 이전 실행이 남긴 'done' 상태가 늦게 도착해도 새 실행의 완료로 착각하지 않도록 시작 시각이 같을 때만 끝난 것으로 본다
+      if (s.state === 'done' && sawRunning.current && sameRun && !finished.current) {
+        finished.current = true
+        onDone(s.mode ?? undefined)
+      }
+    },
     [onDone],
   )
+  const refreshStatus = useCallback(
+    () =>
+      api<EvalStatus>('/api/eval/status')
+        .then(apply)
+        .catch(() => undefined),
+    [apply],
+  )
 
-  // 진행 중이면 1초마다 상태를 읽는다(다른 탭에 다녀와도 이어서 보인다)
+  // 서버가 웹소켓으로 밀어 주는 상태를 그대로 쓴다. 연결이 없을 때만 진행 중에 1초마다 직접 물어본다.
+  useEffect(() => {
+    if (live) apply(live)
+  }, [live, apply])
   useEffect(() => {
     refreshStatus()
   }, [refreshStatus])
   useEffect(() => {
-    if (status.state !== 'running') return
+    if (live || status.state !== 'running') return
     const t = setInterval(refreshStatus, 1000)
     return () => clearInterval(t)
-  }, [status.state, refreshStatus])
+  }, [live, status.state, refreshStatus])
   useEffect(() => {
     api<Estimate>('/api/eval/estimate', {})
       .then(setEstimate)
@@ -79,17 +95,17 @@ export function EvalRunner({ health, onDone }: { health: Health | null; onDone: 
     }
     setError(null)
     finished.current = false
+    sawRunning.current = false // 시작 응답 전에 도착한 이전 실행의 'done' 을 새 실행의 완료로 착각하지 않게 한다
+    runStart.current = null
     try {
-      const s = await api<Status>('/api/eval/start', {})
-      sawRunning.current = true // 시작이 받아들여진 뒤에만(거절됐을 때 옛 'done' 상태로 결과를 바꾸지 않게)
-      setStatus(s)
+      apply(await api<EvalStatus>('/api/eval/start', {})) // 시작이 받아들여진 뒤에만 반영한다(거절되면 예외로 건너뜀)
     } catch (e) {
       setError((e as Error).message)
     }
   }
   const cancel = async () => {
     try {
-      setStatus(await api<Status>('/api/eval/cancel', {}))
+      setStatus(await api<EvalStatus>('/api/eval/cancel', {}))
     } catch (e) {
       setError((e as Error).message)
     }

@@ -88,7 +88,8 @@ test('비교: 서버가 500 글자만 돌려줘도 친절한 안내가 나온다
 })
 
 test('백엔드가 꺼지면 상단에 안내 배너가 뜬다', async ({ page }) => {
-  await page.route('**/api/health', (r) => r.abort())
+  await page.routeWebSocket('**/ws/status', (ws) => ws.close()) // 웹소켓이 끊기면 HTTP 로 확인하고
+  await page.route('**/api/health', (r) => r.abort()) // 그것도 안 되면 배너를 띄운다
   await page.goto('/')
   await expect(page.getByRole('alert').first()).toContainText('서버에 연결할 수 없습니다')
 })
@@ -128,33 +129,56 @@ test('평가 결과가 없으면 무엇을 평가하는지 설명하고 실행 �
   await expect(page.getByRole('button', { name: '평가 실행' })).toBeEnabled()
 })
 
-test('평가: 화면에서 실행하면 진행률이 보이고 끝나면 결과 표가 나타난다', async ({ page }) => {
-  let started = false
-  let polls = 0
+const FAKE_HEALTH = {
+  status: 'ok',
+  company: '이든Kr',
+  llm: { mode: 'fake', model: 'fake', effort: null },
+  documents: 14,
+  questions: 51,
+  stages: 5,
+  gate_min_score: 2,
+}
+
+test('평가: 화면에서 실행하면 서버가 밀어 주는 진행률이 보이고 끝나면 결과 표가 나타난다', async ({ page }) => {
+  let evalState: Record<string, unknown> = { state: 'idle', done: 0, total: 0, message: '', mode: null }
   let finished = false
-  await page.route('**/api/eval/latest', (r) =>
+  await page.routeWebSocket('**/ws/status', (ws) => {
+    const t = setInterval(() => ws.send(JSON.stringify({ health: FAKE_HEALTH, eval: evalState })), 150)
+    ws.onClose(() => clearInterval(t))
+  })
+  await page.route('**/api/eval/latest**', (r) =>
     finished
       ? r.continue()
       : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'x' }) }),
   )
   await page.route('**/api/eval/start', (r) => {
-    started = true
-    return r.fulfill({ json: { state: 'running', done: 10, total: 255, message: '' } })
-  })
-  await page.route('**/api/eval/status', (r) => {
-    if (!started) return r.fulfill({ json: { state: 'idle', done: 0, total: 0, message: '' } })
-    polls++
-    finished = polls > 1
-    return r.fulfill({
-      json: finished
-        ? { state: 'done', done: 255, total: 255, message: '' }
-        : { state: 'running', done: 10, total: 255, message: '' },
-    })
+    evalState = { state: 'running', done: 10, total: 255, message: '', mode: 'fake' }
+    setTimeout(() => {
+      evalState = { state: 'done', done: 255, total: 255, message: '', mode: 'fake' }
+      finished = true
+    }, 1200)
+    return r.fulfill({ json: evalState })
   })
   await page.goto('/#eval')
   await page.getByRole('button', { name: '평가 실행' }).click()
   await expect(page.getByRole('progressbar', { name: '평가 진행률' })).toBeVisible()
   await expect(page.locator('table.metrics').first()).toBeVisible({ timeout: 8000 })
+})
+
+test('웹소켓: 서버가 밀어 주는 모델 정보가 헤더에 바로 반영된다', async ({ page }) => {
+  const gemini = { ...FAKE_HEALTH, llm: { mode: 'gemini', model: 'gemini-3.5-flash-lite', effort: null } }
+  await page.routeWebSocket('**/ws/status', (ws) => {
+    const t = setInterval(
+      () =>
+        ws.send(
+          JSON.stringify({ health: gemini, eval: { state: 'idle', done: 0, total: 0, message: '', mode: null } }),
+        ),
+      150,
+    )
+    ws.onClose(() => clearInterval(t))
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: /모델:/ })).toContainText('gemini-3.5-flash-lite')
 })
 
 for (const scheme of ['light', 'dark'] as const) {

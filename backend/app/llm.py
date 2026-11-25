@@ -129,6 +129,31 @@ class ClaudeClient:
         return LlmResult(text=text, **base)
 
 
+_call_stop = threading.local()  # 지금 이 스레드의 호출에 적용할 중단 신호(없으면 None)
+
+
+class StoppableClient:
+    """이 클라이언트를 거치는 호출에만 중단 신호를 적용한다. 평가 스레드가 쓰고, 일반 질문의 호출은 영향받지 않는다."""
+
+    def __init__(self, inner: LlmClient, stop: threading.Event):
+        self.inner = inner
+        self.stop = stop
+
+    @property
+    def model(self) -> str:
+        return self.inner.model
+
+    def cache_id(self) -> str:
+        return self.inner.cache_id()
+
+    def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
+        _call_stop.event = self.stop
+        try:
+            return self.inner.complete(system=system, user=user, purpose=purpose)
+        finally:
+            _call_stop.event = None
+
+
 class GeminiClient:
     """Google Gemini(무료 등급 있음). 의존성을 늘리지 않으려고 표준 라이브러리(urllib)로 REST 를 직접 호출한다.
 
@@ -137,12 +162,28 @@ class GeminiClient:
 
     URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
-    def __init__(self, model: str, api_key: str, max_tokens: int = 8192, retries: int = 5, timeout: float = 120.0):
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        max_tokens: int = 8192,
+        retries: int = 5,
+        timeout: float = 120.0,
+    ):
         self.model = model
         self.max_tokens = max_tokens
         self.retries = retries
         self.timeout = timeout
         self._key = api_key
+
+    def _sleep(self, seconds: float) -> None:
+        """짧게 나눠 자면서 중단 신호를 확인한다(긴 429 대기 중에도 취소가 바로 먹도록)."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            stop = getattr(_call_stop, "event", None)  # StoppableClient 를 거친 호출(평가 스레드)에만 있다
+            if stop is not None and stop.is_set():
+                raise LlmError("cancelled", "평가가 중단되었습니다.")
+            time.sleep(min(0.25, left))
 
     def cache_id(self) -> str:
         return f"gemini|{self.model}|{self.max_tokens}"
@@ -170,7 +211,7 @@ class GeminiClient:
                     e.code == 429 and attempt < self.retries and not re.search(r"PerDay|limit: 0", detail)
                 ):  # 일일 한도·무료 등급 없음은 기다려도 풀리지 않는다
                     m = re.search(r"retry in ([\d.]+)s", detail)
-                    time.sleep(min(float(m.group(1)) + 1 if m else 15.0 * (attempt + 1), 90.0))
+                    self._sleep(min(float(m.group(1)) + 1 if m else 15.0 * (attempt + 1), 90.0))
                     continue
                 if e.code == 429:
                     raise LlmError(
@@ -190,7 +231,7 @@ class GeminiClient:
                     raise LlmError("bad_request", f"요청이 거부되었습니다: {detail}") from None
                 kind = "server" if e.code >= 500 else "api"
                 if kind == "server" and attempt < self.retries:
-                    time.sleep(2.0 * (attempt + 1))
+                    self._sleep(2.0 * (attempt + 1))
                     continue
                 raise LlmError(kind, f"Gemini API 오류({e.code}): {detail}") from None
             except TimeoutError:
@@ -350,7 +391,9 @@ class CachedClient:
             with entry[0]:
                 return self._complete_locked(path, system, user, purpose)
         finally:
-            with self._mu:  # 기다리는 호출이 남아 있으면 지우지 않는다(지우면 새 호출이 다른 잠금으로 같은 요청을 또 보낸다)
+            with (
+                self._mu
+            ):  # 기다리는 호출이 남아 있으면 지우지 않는다(지우면 새 호출이 다른 잠금으로 같은 요청을 또 보낸다)
                 entry[1] -= 1
                 if entry[1] == 0:
                     self._inflight.pop(path, None)

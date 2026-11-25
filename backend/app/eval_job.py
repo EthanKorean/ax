@@ -10,17 +10,29 @@ import threading
 import time
 
 from .config import Settings
+from .corpus import Document
 from .evalset import EvalQuestion
 from .evaluate import default_workers, run_eval, save_run
+from .llm import LlmClient, StoppableClient
 from .pipeline import STAGES, Pipeline
 
 
 class EvalJob:
-    def __init__(self, pipeline: Pipeline, questions: list[EvalQuestion]):
-        self.pipeline = pipeline
+    def __init__(
+        self,
+        docs: list[Document],
+        llm: LlmClient,
+        questions: list[EvalQuestion],
+        top_k: int,
+        gate_min_score: float | None,
+    ):
+        self.docs = docs
+        self.llm = llm
         self.questions = questions
+        self.top_k = top_k
+        self.gate_min_score = gate_min_score
         self._lock = threading.Lock()
-        self._stop = threading.Event()
+        self._stop = threading.Event()  # 중단 요청. 이 작업의 호출에만 적용된다(StoppableClient)
         self._thread: threading.Thread | None = None
         self.state = {"state": "idle", "done": 0, "total": 0, "message": "", "started_at": None, "mode": None}
 
@@ -52,10 +64,15 @@ class EvalJob:
         return True
 
     def cancel(self) -> None:
-        self._stop.set()
+        with self._lock:
+            if (
+                self.state["state"] == "running"
+            ):  # 돌고 있지 않을 때 켜 두면 아무도 끄지 않아 일반 질문의 재시도가 계속 취소된다
+                self._stop.set()
 
     def _finish(self, state: str, message: str) -> None:
         with self._lock:
+            self._stop.clear()  # 상태가 바뀌기 전에 풀어 둔다(그 뒤 시작된 새 작업의 중단 신호를 지우지 않도록)
             self.state = {**self.state, "state": state, "message": message}
 
     def _progress(self, *_args) -> None:
@@ -64,8 +81,15 @@ class EvalJob:
 
     def _run(self, settings: Settings) -> None:
         try:
+            # 평가 전용 파이프라인: 중단 신호가 이 작업의 LLM 호출에만 걸리고, 같은 시간의 일반 질문은 영향받지 않는다
+            pipeline = Pipeline(self.docs, StoppableClient(self.llm, self._stop), self.top_k, self.gate_min_score)
+            for kind in (
+                "fixed",
+                "heading",
+            ):  # 워커들이 같은 색인을 동시에 만들거나 색인 시간이 검색 지연에 섞이지 않게 미리 만든다
+                pipeline.index(kind)
             run = run_eval(
-                self.pipeline,
+                pipeline,
                 self.questions,
                 [s.id for s in STAGES],
                 settings,

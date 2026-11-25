@@ -23,7 +23,7 @@ def test_real_lessons_cover_stages_and_have_flow(settings):
             titles[0] == "한 줄 목표"
             and "가설" in titles
             and "직접 해 보기" in titles
-            and titles[-1] == "면접에서 말하기"
+            and titles[-1] == "업무에서 설명하기"
         )
         assert 1 <= len(l.try_questions) <= 4
 

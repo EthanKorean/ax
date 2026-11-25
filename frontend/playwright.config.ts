@@ -18,7 +18,14 @@ export default defineConfig({
       cwd: '../backend',
       url: `http://127.0.0.1:${BACK}/api/health`,
       reuseExistingServer: false,
-      env: { AX_LLM: 'fake', GEMINI_API_KEY: '', ANTHROPIC_API_KEY: '', AX_CACHE_DIR: 'off', AX_RESULTS_DIR: process.env.AX_E2E_RESULTS ?? '' },
+      env: {
+        AX_FRONTEND_PORT: String(FRONT),
+        AX_LLM: 'fake',
+        GEMINI_API_KEY: '',
+        ANTHROPIC_API_KEY: '',
+        AX_CACHE_DIR: 'off',
+        AX_RESULTS_DIR: process.env.AX_E2E_RESULTS ?? '',
+      },
     },
     {
       command: 'npx vite',

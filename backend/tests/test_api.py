@@ -226,3 +226,50 @@ def test_최근_결과는_mode_를_주면_그_종류만_찾는다(tmp_path):
     assert load_latest(tmp_path)["marker"] == "c"  # 기본: 실제 Claude 결과 우선
     assert load_latest(tmp_path, "gemini")["marker"] == "g"  # 방금 돌린 종류를 지정하면 그 결과
     assert load_latest(tmp_path, "fake") is None
+
+
+def test_웹소켓은_상태를_밀어_주고_다른_사이트의_접속은_거절한다(client):
+    from starlette.websockets import WebSocketDisconnect
+
+    import os
+
+    port = int(os.environ.get("AX_FRONTEND_PORT") or 7100)  # 서버가 허용하는 화면 포트와 같은 값을 쓴다
+    local = {
+        "host": "localhost",
+        "origin": f"http://localhost:{port}",
+    }  # 시험 클라이언트는 웹소켓에 testserver 호스트를 쓴다
+    with client.websocket_connect("/ws/status", headers=local) as ws:
+        msg = ws.receive_json()
+    assert msg["health"]["status"] == "ok" and msg["eval"]["state"] in ("idle", "running", "done", "error", "cancelled")
+    with pytest.raises(WebSocketDisconnect) as e:  # 다른 사이트의 페이지가 접속하려 하면 받아 주지 않고 닫는다
+        with client.websocket_connect("/ws/status", headers={**local, "origin": "http://evil.example"}):
+            pass
+    assert e.value.code == 1008
+
+
+def test_재시도_대기는_평가_스레드의_중단_신호에만_멈춘다():
+    import threading
+    import time
+
+    from app.llm import GeminiClient, LlmError, StoppableClient
+
+    c = GeminiClient("m", "k" * 20)
+
+    class Sleeper:  # 재시도 대기 중인 클라이언트를 흉내 낸다
+        model = "m"
+
+        def cache_id(self):
+            return "s"
+
+        def complete(self, **_):
+            c._sleep(60)
+
+    stop = threading.Event()
+    stop.set()
+    start = time.monotonic()
+    with pytest.raises(LlmError) as e:  # 평가가 쓰는 StoppableClient 를 거치면 바로 멈춘다
+        StoppableClient(Sleeper(), stop).complete(system="", user="")
+    assert e.value.kind == "cancelled" and time.monotonic() - start < 1
+    start = time.monotonic()
+    c._sleep(0.3)  # 일반 호출은 같은 신호가 켜져 있어도 영향받지 않고 정해진 시간만큼 기다린다
+    assert time.monotonic() - start >= 0.25

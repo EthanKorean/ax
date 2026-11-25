@@ -5,6 +5,7 @@ import { Docs } from './Docs'
 import { Evaluate } from './Evaluate'
 import { Learn } from './Learn'
 import { LlmSettings } from './LlmSettings'
+import { useServerStatus } from './useServerStatus'
 import { Scenarios } from './Scenarios'
 import type { Health } from './types'
 
@@ -29,7 +30,8 @@ export interface Prefill {
 
 export function App() {
   const [tab, setTab] = useState<Tab>(fromHash)
-  const [health, setHealth] = useState<Health | null>(null)
+  const { live, connected } = useServerStatus()
+  const [httpHealth, setHttpHealth] = useState<Health | null>(null)
   const [down, setDown] = useState<string | null>(null)
   const [prefill, setPrefill] = useState<Prefill | null>(null)
 
@@ -47,20 +49,27 @@ export function App() {
     () =>
       api<Health>('/api/health')
         .then((h) => {
-          setHealth(h)
+          setHttpHealth(h)
           setDown(null)
         })
         .catch((e: Error) => {
-          setHealth(null)
+          setHttpHealth(null)
           setDown(e.message)
         }),
     [],
   )
+  // 웹소켓이 연결돼 있으면 서버가 상태를 밀어 주므로 따로 묻지 않는다. 연결이 없을 때만 HTTP 로 확인한다
+  // (서버가 꺼졌는지 알려 주는 배너도 여기서 나온다).
   useEffect(() => {
+    if (connected) {
+      setDown(null)
+      return
+    }
     loadHealth()
-    const t = setInterval(loadHealth, 10000)
+    const t = setInterval(loadHealth, 3000)
     return () => clearInterval(t)
-  }, [loadHealth])
+  }, [connected, loadHealth])
+  const health = connected && live ? live.health : (httpHealth ?? live?.health ?? null) // 끊긴 사이에도 마지막 값을 유지해 화면이 초기화되지 않게 한다
 
   const modelKey = `${health?.llm.mode}/${health?.llm.model}` // 모델이 바뀌면 이전 모델의 답이 남지 않게 화면 상태를 새로 시작한다
   const tryQuestion = (q: string) => {
@@ -105,8 +114,10 @@ export function App() {
       <main>
         {tab === 'learn' && <Learn key={modelKey} onTry={tryQuestion} onGo={go} />}
         {tab === 'scenario' && <Scenarios key={modelKey} onCompare={tryQuestion} />}
-        {tab === 'compare' && <Compare key={modelKey} prefill={prefill} onConsume={() => setPrefill(null)} health={health} />}
-        {tab === 'eval' && <Evaluate health={health} />}
+        {tab === 'compare' && (
+          <Compare key={modelKey} prefill={prefill} onConsume={() => setPrefill(null)} health={health} />
+        )}
+        {tab === 'eval' && <Evaluate health={health} liveEval={connected ? live?.eval : null} />}
         {tab === 'docs' && <Docs company={health?.company} />}
       </main>
     </div>
