@@ -105,7 +105,7 @@ export function App() {
       <main>
         {tab === 'learn' && <Learn key={modelKey} onTry={tryQuestion} onGo={go} />}
         {tab === 'scenario' && <Scenarios key={modelKey} onCompare={tryQuestion} />}
-        {tab === 'compare' && <Compare prefill={prefill} onConsume={() => setPrefill(null)} health={health} />}
+        {tab === 'compare' && <Compare key={modelKey} prefill={prefill} onConsume={() => setPrefill(null)} health={health} />}
         {tab === 'eval' && <Evaluate health={health} />}
         {tab === 'docs' && <Docs company={health?.company} />}
       </main>

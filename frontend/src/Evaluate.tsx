@@ -133,6 +133,7 @@ export function Evaluate({ health }: { health: Health | null }) {
       .then((r) => {
         setRun(r)
         setEmpty(false)
+        setErr(null)
       })
       .catch((e: Error) => {
         if (e instanceof ApiError && e.status === 404) setEmpty(true)

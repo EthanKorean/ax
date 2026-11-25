@@ -329,9 +329,8 @@ class CachedClient:
         self.dir = directory
         self.model = inner.model
         self._mu = threading.Lock()
-        self._inflight: dict[
-            Path, threading.Lock
-        ] = {}  # 같은 요청이 동시에 오면 한 번만 보내도록(예: 3단계와 4단계의 같은 질의 확장)
+        # 같은 요청이 동시에 오면 한 번만 보내도록(예: 3단계와 4단계의 같은 질의 확장). [잠금, 기다리는 호출 수]
+        self._inflight: dict[Path, list] = {}
 
     def cache_id(self) -> str:
         return self.inner.cache_id()
@@ -345,15 +344,16 @@ class CachedClient:
     def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
         path = self._path(system, user, purpose)
         with self._mu:
-            lock = self._inflight.setdefault(path, threading.Lock())
+            entry = self._inflight.setdefault(path, [threading.Lock(), 0])
+            entry[1] += 1
         try:
-            with lock:
+            with entry[0]:
                 return self._complete_locked(path, system, user, purpose)
         finally:
-            with (
-                self._mu
-            ):  # 기다리던 호출은 이미 lock 을 쥐고 있고 결과는 캐시에서 읽으므로 지워도 한 번만 보내는 성질은 유지된다
-                self._inflight.pop(path, None)
+            with self._mu:  # 기다리는 호출이 남아 있으면 지우지 않는다(지우면 새 호출이 다른 잠금으로 같은 요청을 또 보낸다)
+                entry[1] -= 1
+                if entry[1] == 0:
+                    self._inflight.pop(path, None)
 
     def _complete_locked(self, path: Path, system: str, user: str, purpose: str) -> LlmResult:
         if path.is_file():

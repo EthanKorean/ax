@@ -113,7 +113,7 @@ scripts/           init · run · eval · test · e2e · vault(암호화 보관�
 ## 시험
 
 ```bash
-./scripts/test.sh    # pytest 57 · 보관함 53(bash 와 macOS bash 3.2 둘 다) · 프론트 타입·빌드
+./scripts/test.sh    # pytest 69 · 보관함 53(bash 와 macOS bash 3.2 둘 다) · 프론트 타입·빌드
 ./scripts/e2e.sh     # Playwright 11, 가짜 LLM, 포트 7110/7111
 ```
 

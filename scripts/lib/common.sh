@@ -26,7 +26,7 @@ load_env() {
     case "$line" in AX_[A-Z0-9_]*=*) ;; *) continue ;; esac
     k="${line%%=*}"; v="${line#*=}"
     case "$k" in *[!A-Z0-9_]*) continue ;; esac
-    v="${v%%#*}"; v="$(printf '%s' "$v" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    v="${v%% #*}"; v="$(printf '%s' "$v" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     [ -n "${!k:-}" ] || export "$k=$v"
   done < "$f"
 }
