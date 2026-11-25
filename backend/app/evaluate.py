@@ -152,6 +152,7 @@ def run_eval(
     settings: Settings,
     workers: int = 1,
     progress=None,
+    should_stop=None,
 ) -> dict:
     stages_out = []
     for sid in stage_ids:
@@ -160,9 +161,11 @@ def run_eval(
             pipeline.index(spec.chunking)
 
         def one(q: EvalQuestion) -> dict:
+            if should_stop and should_stop():  # 중단 요청이 오면 남은 질문은 호출 없이 건너뛴다(결과는 버려진다)
+                return _result_for(q, None, "중단됨")
             try:
                 a = pipeline.answer(q.question, sid)
-                # 안전 분류기 거절은 빈 답이라 '지어냄/틀림'으로 채점되면 환각률이 부풀려진다. 오류로 두어 지표에서 뺀다.
+                # 안전 분류기 거절은 빈 답이라 '지어냄/틀림'으로 채점되면 할루시네이션 비율이 부풀려진다. 오류로 두어 지표에서 뺀다.
                 r = _result_for(q, None, "Claude 안전 분류기가 거절했습니다") if a.refused else _result_for(q, a, None)
             except LlmError as e:
                 r = _result_for(q, None, e.message)
@@ -201,6 +204,11 @@ def run_eval(
     }
 
 
+def default_workers(settings: Settings) -> int:
+    """동시에 보낼 호출 수. Gemini 무료 등급은 분당 한도가 작아 1개씩 보낸다."""
+    return 1 if settings.llm == "gemini" else 4
+
+
 def save_run(run: dict, results_dir: Path) -> Path:
     results_dir.mkdir(parents=True, exist_ok=True)
     path = results_dir / f"{run['run_id']}-{run['mode']}.json"
@@ -222,15 +230,15 @@ def load_latest(results_dir: Path) -> dict | None:
     return None
 
 
-def build_llm(settings: Settings) -> LlmClient:
+def build_llm(settings: Settings, api_key: str | None = None, cached: bool = True) -> LlmClient:
+    """api_key 가 없으면 환경변수의 키를 쓴다. cached=False 는 키 확인처럼 캐시를 거치면 안 되는 호출용."""
     if not settings.real:  # 가짜 LLM 은 무료이고 즉시 답하므로 캐시하지 않는다(코드를 고친 뒤 옛 답이 남는 것도 막는다)
         return FakeClient()
-    inner = (
-        GeminiClient(settings.model, os.environ["GEMINI_API_KEY"])
-        if settings.llm == "gemini"
-        else ClaudeClient(settings.model, settings.effort)
-    )
-    return CachedClient(inner, settings.cache_dir) if settings.cache_dir else inner
+    if settings.llm == "gemini":
+        inner = GeminiClient(settings.model, api_key or os.environ["GEMINI_API_KEY"])
+    else:
+        inner = ClaudeClient(settings.model, settings.effort, api_key=api_key)
+    return CachedClient(inner, settings.cache_dir) if cached and settings.cache_dir else inner
 
 
 # ---------------------------------------------------------------- 비용 추정
@@ -340,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         questions,
         stage_ids,
         settings,
-        workers=max(1, args.workers or (1 if settings.llm == "gemini" else 4)),
+        workers=max(1, args.workers or default_workers(settings)),
         progress=progress,
     )
     partial = bool(args.limit) or stage_ids != [s.id for s in STAGES]
@@ -355,12 +363,14 @@ def main(argv: list[str] | None = None) -> int:
     elif not args.no_save:
         print("저장:", save_run(run, settings.results_dir))
     print()
-    print(f"{'단계':<14}{'정답률':>8}{'환각률':>8}{'없음판단':>9}{'hit@3':>8}{'MRR':>7}{'지연(ms)':>10}{'비용($)':>9}")
+    print(
+        f"{'단계':<14}{'정답률':>8}{'할루시네이션':>8}{'없음판단':>9}{'hit@3':>8}{'MRR':>7}{'지연(ms)':>10}{'비용($)':>9}"
+    )
     fmt = lambda x: "-" if x is None else (f"{x * 100:.0f}%" if isinstance(x, float) and x <= 1 else str(x))
     for s in run["stages"]:
         m = s["metrics"]
         print(
-            f"{s['id']} {s['name']:<11}{fmt(m['accuracy']):>8}{fmt(m['hallucination_rate']):>8}{fmt(m['abstain_accuracy']):>9}{fmt(m['hit_at_3']):>8}{(m['mrr'] if m['mrr'] is not None else '-')!s:>7}{(m['latency_mean_ms'] or '-')!s:>10}{(m['cost_usd'] if m['cost_usd'] is not None else '-')!s:>9}"
+            f"{s['id']} {s['name']:<11}{fmt(m['accuracy']):>8}{fmt(m['hallucination_rate']):>14}{fmt(m['abstain_accuracy']):>9}{fmt(m['hit_at_3']):>8}{(m['mrr'] if m['mrr'] is not None else '-')!s:>7}{(m['latency_mean_ms'] or '-')!s:>10}{(m['cost_usd'] if m['cost_usd'] is not None else '-')!s:>9}"
         )
     return 0
 

@@ -26,3 +26,12 @@ def test_real_lessons_cover_stages_and_have_flow(settings):
             and titles[-1] == "면접에서 말하기"
         )
         assert 1 <= len(l.try_questions) <= 4
+
+
+def test_용어_사전은_형식이_맞고_용어가_겹치지_않는다(settings):
+    import json
+
+    terms = json.loads((settings.lessons_dir / "glossary.json").read_text(encoding="utf-8"))
+    assert terms and all(t["term"] and t["words"] and t["definition"] for t in terms)
+    words = [w for t in terms for w in t["words"]]
+    assert len(words) == len(set(words)), "같은 말이 두 용어에 들어 있으면 어느 설명을 보일지 알 수 없다"

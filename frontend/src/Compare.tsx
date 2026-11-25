@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Prefill } from './App'
 import { api } from './api'
 import { ms, num } from './format'
+import { useStages } from './useStages'
 import type { AnswerOk, AskAnswer, Health, Question, StageInfo } from './types'
 
 export function Compare({
@@ -13,7 +14,7 @@ export function Compare({
   onConsume: () => void
   health: Health | null
 }) {
-  const [stages, setStages] = useState<StageInfo[]>([])
+  const stages = useStages()
   const [samples, setSamples] = useState<Question[]>([])
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
@@ -24,9 +25,6 @@ export function Compare({
   const used = useRef(0) // 이미 처리한 prefill.nonce(StrictMode 가 효과를 두 번 돌려도 한 번만 묻는다)
 
   useEffect(() => {
-    api<StageInfo[]>('/api/stages')
-      .then(setStages)
-      .catch(() => undefined)
     api<Question[]>('/api/questions')
       .then((qs) => {
         const pick = (id: string) => qs.find((q) => q.id === id)
@@ -71,7 +69,7 @@ export function Compare({
         }}
         className="askbox"
       >
-        <label htmlFor="q">같은 질문을 5단계에 한꺼번에 물어봅니다</label>
+        <label htmlFor="q">같은 질문을 5단계 모두에 물어보고, 답을 나란히 비교합니다</label>
         <div className="row">
           <input
             id="q"
@@ -102,14 +100,14 @@ export function Compare({
         </div>
         {health?.llm.mode === 'claude' && (
           <p className="muted small">
-            실제 Claude 를 호출하므로 질문마다 비용이 듭니다(모델 {health.llm.model}). 같은 질문은 캐시에서 바로
-            돌려줍니다.
+            실제 Claude 를 호출하므로 질문마다 비용이 듭니다(모델 {health.llm.model}). 같은 질문은 저장된 답을 바로 보여
+            줍니다.
           </p>
         )}
         {health?.llm.mode === 'gemini' && (
           <p className="muted small">
             실제 Gemini 를 호출합니다(모델 {health.llm.model}). 무료 등급은 분당·일일 요청 한도가 있어 느리거나 잠시
-            막힐 수 있습니다. 같은 질문은 캐시에서 바로 돌려줍니다.
+            막힐 수 있습니다. 같은 질문은 저장된 답을 바로 보여 줍니다.
           </p>
         )}
       </form>
@@ -167,21 +165,21 @@ function StageCard({ a, info }: { a: AskAnswer; info?: StageInfo }) {
         {ok.refused ? <em>모델의 안전 장치가 이 질문을 거절했습니다.</em> : ok.answer || <em>(빈 답변)</em>}
       </div>
       <div className="tags">
-        {ok.gated && <span className="tag">검색 점수가 낮아 답변 호출 생략</span>}
+        {ok.gated && <span className="tag">검색 점수가 낮아 답하지 않음</span>}
         {ok.abstained && !ok.gated && <span className="tag">모른다고 답함</span>}
-        {ok.cached && <span className="tag">캐시</span>}
+        {ok.cached && <span className="tag">저장된 답</span>}
       </div>
       <dl className="stats">
         <div>
-          <dt>지연</dt>
+          <dt>걸린 시간</dt>
           <dd>{ms(ok.latency_ms)}</dd>
         </div>
         <div>
-          <dt>호출</dt>
+          <dt>AI 호출</dt>
           <dd>{ok.llm_calls}회</dd>
         </div>
         <div>
-          <dt>토큰</dt>
+          <dt>사용량(토큰)</dt>
           <dd>
             {num(ok.input_tokens)}→{num(ok.output_tokens)}
           </dd>
@@ -199,7 +197,7 @@ function StageCard({ a, info }: { a: AskAnswer; info?: StageInfo }) {
                   <div className="shead">
                     <b>[{s.n}]</b> {s.doc_title}
                     {s.heading && ` › ${s.heading}`}
-                    {s.cited && <span className="tag ok">인용됨</span>}
+                    {s.cited && <span className="tag ok">답에서 인용함</span>}
                     <small> 점수 {s.score}</small>
                   </div>
                   <pre>{s.text}</pre>

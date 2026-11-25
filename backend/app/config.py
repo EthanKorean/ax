@@ -6,7 +6,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .providers import DEFAULT_MODEL, KEY_ENV
+
 ROOT = Path(__file__).resolve().parents[2]  # 저장소 루트
+AUTO_ORDER = ("claude", "gemini")  # AX_LLM=auto 일 때 키가 있는 제공자를 고르는 순서(화면의 나열 순서와 무관하게 Claude 가 먼저)
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
@@ -35,6 +38,11 @@ class Settings:
         return self.model if self.real else "fake"
 
 
+def _other_provider_model(model: str, mode: str) -> bool:
+    """model 이 mode 가 아닌 다른 제공자의 이름 규칙(claude-, gemini- 로 시작)을 따르는가."""
+    return any(model.startswith(other) for other in DEFAULT_MODEL if other != mode and other != "fake")
+
+
 def _path(name: str, default: Path) -> Path:
     v = os.environ.get(name, "").strip()
     return Path(v).expanduser().resolve() if v else default
@@ -59,25 +67,18 @@ def load_settings() -> Settings:
     )  # .env 에 'AX_LLM=' 처럼 비워 두면 기본값(다른 설정과 같다)
     if mode not in ("auto", "claude", "gemini", "fake"):
         raise ValueError(f"AX_LLM 은 auto|claude|gemini|fake 중 하나여야 합니다: {mode}")
-    keys = {"claude": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
     if mode == "auto":  # 키가 있으면 Claude, 없으면 Gemini, 둘 다 없으면 시연용 가짜 LLM(화면에 그렇게 표시된다)
-        mode = next((m for m, k in keys.items() if os.environ.get(k)), "fake")
-    elif mode in keys and not os.environ.get(keys[mode]):  # 키 없이 시작하면 질문마다 알 수 없는 500 오류가 난다
+        mode = next((m for m in AUTO_ORDER if os.environ.get(KEY_ENV[m])), "fake")
+    elif mode in KEY_ENV and not os.environ.get(KEY_ENV[mode]):  # 키 없이 시작하면 질문마다 알 수 없는 500 오류가 난다
         raise ValueError(
-            f"AX_LLM={mode} 인데 {keys[mode]} 가 없습니다. ./scripts/init.sh --ask 로 키를 보관하거나 AX_LLM=fake 로 쓰세요."
+            f"AX_LLM={mode} 인데 {KEY_ENV[mode]} 가 없습니다. 화면의 '모델' 버튼에서 키를 입력하거나 AX_LLM=fake 로 쓰세요."
         )
     effort = os.environ.get("AX_EFFORT", "").strip() or "medium"
     if effort not in EFFORTS:  # 틀린 값은 모든 호출이 400 으로 실패하므로 시작할 때 알린다
         raise ValueError(f"AX_EFFORT 는 {'|'.join(EFFORTS)} 중 하나여야 합니다: {effort}")
     model = os.environ.get("AX_MODEL", "").strip()
-    if mode == "gemini" and (
-        not model or model.startswith("claude")
-    ):  # Claude 모델명이 남아 있으면 Gemini 에서 404 가 나므로 기본 모델을 쓴다
-        model = "gemini-2.5-flash"
-    elif mode != "gemini" and (
-        not model or model.startswith("gemini")
-    ):  # 반대로 Gemini 모델명이 남아 있으면 Claude 에서 404 가 난다
-        model = "claude-opus-5-5"
+    if mode in DEFAULT_MODEL and (not model or _other_provider_model(model, mode)):
+        model = DEFAULT_MODEL[mode]  # 비었거나 다른 제공자의 모델 이름이 남아 있으면 기본 모델을 쓴다(404 방지)
     cache = os.environ.get("AX_CACHE_DIR", "").strip()
     return Settings(
         docs_dir=_path("AX_DOCS_DIR", ROOT / "docs" / "regulations"),

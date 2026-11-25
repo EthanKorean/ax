@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError } from './api'
+import { EvalRunner } from './EvalRunner'
 import { ms, num, pct, usd } from './format'
-import type { EvalRun, Metrics, QResult, StageRun } from './types'
+import type { EvalRun, Health, Metrics, QResult, StageRun } from './types'
 
 type Key = keyof Metrics
 interface Col {
@@ -16,7 +17,7 @@ const COLS: Col[] = [
   { key: 'accuracy', label: '정답률', fmt: pct, better: 'up', unit: 'pt', hint: '규정에 답이 있는 질문을 맞힌 비율' },
   {
     key: 'hallucination_rate',
-    label: '환각률',
+    label: '할루시네이션 비율',
     fmt: pct,
     better: 'down',
     unit: 'pt',
@@ -36,7 +37,7 @@ const COLS: Col[] = [
     fmt: pct,
     better: 'up',
     unit: 'pt',
-    hint: '상위 3개 조각 안에 정답 근거가 있는 비율',
+    hint: '정답 근거가 검색 결과 상위 3개 안에 있는 비율',
   },
   {
     key: 'mrr',
@@ -102,21 +103,43 @@ function Delta({ col, cur, prev }: { col: Col; cur: number | null; prev: number 
   return <small className={good ? 'delta good' : 'delta bad'}>{text}</small>
 }
 
-export function Evaluate() {
+/** 이 탭이 무엇을 평가하는지 처음 온 사람도 알 수 있게 설명한다. */
+function EvalIntro({ questions }: { questions?: number }) {
+  return (
+    <div className="evalintro">
+      <h2>평가: 5단계를 한눈에 비교</h2>
+      <p>
+        규정집에 답이 있는 질문과 없는 질문, 합쳐서 {questions ? `${questions}개를` : '여러 개를'}{' '}
+        <b>5단계 모두에 똑같이 물어보고</b>, 각 답이 맞았는지 자동으로 채점한 결과를 모아 보여 줍니다. 단계마다 정답률과
+        할루시네이션 비율이 어떻게 달라졌는지 표로 비교합니다.
+      </p>
+      <p className="muted small">
+        매번 실행하는 화면이 아닙니다. 한 번 실행하면 결과가 저장되어 계속 보이고, 모델을 바꾸거나 단계를 고쳤을 때만
+        다시 실행하면 됩니다. 채점은 질문마다 정해 둔 '꼭 들어가야 할 말'과 '들어가면 틀린 말'이 답에 있는지로 합니다.
+      </p>
+    </div>
+  )
+}
+
+export function Evaluate({ health }: { health: Health | null }) {
   const [run, setRun] = useState<EvalRun | null>(null)
   const [empty, setEmpty] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [stage, setStage] = useState(4)
   const [filter, setFilter] = useState<'all' | 'bad' | 'fixed' | 'regressed'>('bad')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<EvalRun>('/api/eval/latest')
-      .then(setRun)
+      .then((r) => {
+        setRun(r)
+        setEmpty(false)
+      })
       .catch((e: Error) => {
         if (e instanceof ApiError && e.status === 404) setEmpty(true)
         else setErr(e.message)
       })
   }, [])
+  useEffect(load, [load])
 
   const cats = useMemo(() => {
     if (!run) return []
@@ -126,13 +149,10 @@ export function Evaluate() {
   if (err) return <p className="muted">{err}</p>
   if (empty)
     return (
-      <div className="emptybox">
+      <div className="eval">
+        <EvalIntro questions={health?.questions} />
         <h2>아직 평가 결과가 없습니다</h2>
-        <p>
-          평가는 같은 질문 세트로 모든 단계를 돌리는 작업이라 터미널에서 실행합니다. 실제 LLM을 쓰면 예상 비용을 보여
-          주고 확인을 받습니다.
-        </p>
-        <pre>./scripts/eval.sh</pre>
+        <EvalRunner health={health} onDone={load} />
       </div>
     )
   if (!run) return <p className="muted">불러오는 중…</p>
@@ -152,9 +172,14 @@ export function Evaluate() {
 
   return (
     <div className="eval">
+      <EvalIntro questions={run.questions} />
+      <details className="rerun">
+        <summary>다시 평가하기(모델이나 단계를 바꿨을 때만)</summary>
+        <EvalRunner health={health} onDone={load} />
+      </details>
       {run.mode === 'fake' && (
         <div className="banner warn">
-          이 결과는 <b>시연용 가짜 LLM</b>으로 만든 것입니다. 실제 LLM 성능이 아닙니다.
+          이 결과는 <b>시연용 가짜 AI</b>로 만든 것입니다. 실제 AI 성능이 아닙니다.
         </div>
       )}
       <p className="muted small">

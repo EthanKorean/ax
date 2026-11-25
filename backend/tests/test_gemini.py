@@ -4,7 +4,7 @@ from app.llm import GeminiClient, LlmError
 
 
 def _client(monkeypatch, data):
-    c = GeminiClient("gemini-2.5-flash", "k" * 20)
+    c = GeminiClient("gemini-3.5-flash-lite", "k" * 20)
     monkeypatch.setattr(c, "_post", lambda body: data)
     return c
 

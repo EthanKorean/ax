@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { Markdown } from './Markdown'
+import { TryIt } from './TryIt'
+import { useGlossary } from './useGlossary'
+import { useStages } from './useStages'
 import type { Lesson } from './types'
 
-const STAGE_SHORT = ['LLM만', '기본 RAG', '구조 청킹', '질의 확장', '근거 기반']
-
 export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: 'eval') => void }) {
+  const stages = useStages()
+  const terms = useGlossary()
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [cur, setCur] = useState(() => {
@@ -50,14 +53,27 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
               >
                 <span className="dot">{l.stage != null ? l.stage : '★'}</span>
                 <span className="meta">
-                  <b>{l.stage != null ? STAGE_SHORT[l.stage] : '정리'}</b>
+                  <b>{l.stage != null ? (stages.find((s) => s.id === l.stage)?.name ?? '') : '정리'}</b>
                   <small>{l.duration}</small>
                 </span>
               </button>
             </li>
           ))}
         </ol>
-        <p className="hint">한 번에 하나만 바꾸고, 같은 질문 세트로 전후를 잰다.</p>
+        {terms.length > 0 && (
+          <details className="glossary">
+            <summary>용어 사전</summary>
+            <dl>
+              {terms.map((t) => (
+                <div key={t.term}>
+                  <dt>{t.term}</dt>
+                  <dd>{t.definition}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
+        <p className="hint">한 번에 하나만 바꾸고, 같은 질문으로 전후를 비교합니다.</p>
       </aside>
 
       <article>
@@ -65,19 +81,13 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
         {lesson.sections.map((s) => (
           <section key={s.title} className={s.title === '직접 해 보기' ? 'sec try' : 'sec'}>
             <h3>{s.title}</h3>
-            <Markdown text={s.body} />
-            {s.title === '직접 해 보기' && lesson.try_questions.length > 0 && (
-              <div className="tries">
-                {lesson.try_questions.map((q) => (
-                  <button key={q} className="chip" onClick={() => onTry(q)}>
-                    비교 화면에서 묻기 · {q}
-                  </button>
-                ))}
-              </div>
+            <Markdown text={s.body} terms={terms} />
+            {s.title === '직접 해 보기' && lesson.stage != null && lesson.try_questions.length > 0 && (
+              <TryIt key={lesson.id} stage={lesson.stage} questions={lesson.try_questions} onCompareAll={onTry} />
             )}
             {s.title === '결과 읽는 법' && (
               <button className="link" onClick={() => onGo('eval')}>
-                평가 화면 열기 →
+                평가 탭 열기 →
               </button>
             )}
           </section>

@@ -89,7 +89,7 @@ class ClaudeClient:
         except a.AuthenticationError:
             raise LlmError(
                 "auth",
-                "Anthropic API 키가 올바르지 않습니다. scripts/vault.sh set ANTHROPIC_API_KEY 로 다시 보관하세요.",
+                "Anthropic API 키가 올바르지 않습니다. 화면 오른쪽 위 '모델' 버튼에서 키를 다시 입력하세요.",
             ) from None
         except a.PermissionDeniedError:
             raise LlmError("permission", "이 API 키에는 이 모델을 쓸 권한이 없습니다.") from None
@@ -180,7 +180,7 @@ class GeminiClient:
                 if e.code == 401 or (e.code in (400, 403) and ("API key" in detail or "API_KEY" in detail)):
                     raise LlmError(
                         "auth",
-                        "Gemini API 키가 올바르지 않거나 권한이 없습니다. scripts/vault.sh set GEMINI_API_KEY 로 다시 보관하세요.",
+                        "Gemini API 키가 올바르지 않거나 권한이 없습니다. 화면 오른쪽 위 '모델' 버튼에서 키를 다시 입력하거나 '가짜 LLM'으로 바꿔 보세요.",
                     ) from None
                 if e.code == 404:
                     raise LlmError("model", f"모델을 찾을 수 없습니다: {self.model} (AX_MODEL 을 확인하세요)") from None
@@ -299,6 +299,23 @@ class FakeClient:
         if strict and best_score < 3:
             return "규정집에서 확인되지 않습니다."
         return best_sentence + (f" [{best_n}]" if strict else "") if best_sentence else "규정집에서 확인되지 않습니다."
+
+
+class SwitchableClient:
+    """실행 중에 모델·제공자를 바꿀 수 있게 감싼 클라이언트. Pipeline 은 이 객체를 계속 쓰고 안쪽만 바뀐다."""
+
+    def __init__(self, inner: LlmClient):
+        self.inner = inner
+
+    @property
+    def model(self) -> str:
+        return self.inner.model
+
+    def cache_id(self) -> str:
+        return self.inner.cache_id()
+
+    def complete(self, *, system: str, user: str, purpose: str = "answer") -> LlmResult:
+        return self.inner.complete(system=system, user=user, purpose=purpose)
 
 
 # ---------------------------------------------------------------- 디스크 캐시

@@ -3,11 +3,14 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, load_settings
 from app.llm import LlmError
+from app.providers import DEFAULT_MODEL
 from app.main import create_app
 
 
 @pytest.fixture()
-def client(settings, tmp_path):
+def client(settings, tmp_path, monkeypatch):
+    for k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY"):  # 개발자 환경에 키가 있어도 실제 호출로 번지지 않게
+        monkeypatch.delenv(k, raising=False)
     s = Settings(
         settings.docs_dir,
         settings.questions_file,
@@ -104,10 +107,11 @@ def test_blank_env_values_fall_back_to_defaults(monkeypatch):
     for k in ("AX_MODEL", "AX_EFFORT", "AX_TOP_K", "AX_LLM"):
         monkeypatch.setenv(k, "")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     s = load_settings()
     assert s.llm == "fake"  # AX_LLM= 도 auto 로 본다(키가 없으면 가짜 LLM)
     monkeypatch.setenv("AX_LLM", "fake")
-    assert (s.model, s.effort, s.top_k) == ("claude-opus-5-5", "medium", 4)
+    assert (s.model, s.effort, s.top_k) == (DEFAULT_MODEL["fake"], "medium", 4)  # 비워 두면 그 제공자의 기본 모델
     monkeypatch.setenv("AX_TOP_K", "abc")
     with pytest.raises(ValueError, match="AX_TOP_K"):
         load_settings()
@@ -131,6 +135,84 @@ def test_gemini_모드는_키가_있을_때만_켜지고_claude_모델명이_남
     monkeypatch.setenv("GEMINI_API_KEY", "x" * 20)
     monkeypatch.setenv("AX_MODEL", "claude-opus-5-5")
     s = load_settings()
-    assert (s.llm, s.model, s.effort_label, s.real) == ("gemini", "gemini-2.5-flash", None, True)
+    assert (s.llm, s.model, s.effort_label, s.real) == ("gemini", "gemini-3.5-flash-lite", None, True)
     monkeypatch.setenv("AX_LLM", "auto")
     assert load_settings().llm == "gemini"  # Claude 키가 없고 Gemini 키만 있으면 자동으로 gemini
+
+
+def test_화면에서_제공자를_바꾸고_키는_돌려주지_않는다(client):
+    opts = client.get("/api/llm").json()
+    assert opts["current"] == {"provider": "fake", "model": "fake"}
+    assert {p["id"] for p in opts["providers"]} == {"gemini", "claude", "fake"}
+    assert "api_key" not in str(opts) and all("key_env" not in p for p in opts["providers"])
+    # 키 없이 gemini 로 바꾸면 거부, 이전 설정 유지
+    assert client.post("/api/llm", json={"provider": "gemini", "model": "gemini-3.5-flash-lite"}).status_code == 400
+    assert client.get("/api/health").json()["llm"]["mode"] == "fake"
+    # 형식이 틀린 키·모델·제공자 거부
+    bad = [
+        {"provider": "gemini", "model": "gemini-3.5-flash-lite", "api_key": "짧음"},
+        {"provider": "gemini", "model": "../x", "api_key": "x" * 20},
+        {"provider": "nope", "model": "m"},
+    ]
+    assert all(client.post("/api/llm", json=b).status_code == 400 for b in bad)
+    # 가짜로 되돌리기는 키 없이 된다
+    assert client.post("/api/llm", json={"provider": "fake", "model": "fake"}).status_code == 200
+
+
+def test_초기화는_처음_설정으로_되돌린다(client):
+    assert client.post("/api/llm", json={"provider": "fake", "model": "fake"}).status_code == 200
+    r = client.post("/api/llm/reset", json={})
+    assert r.status_code == 200 and r.json()["current"] == {"provider": "fake", "model": "fake"}
+    assert all(not p["has_key"] for p in r.json()["providers"])
+
+
+def test_시나리오_장면은_정답_여부를_판정해_돌려준다(client):
+    sc = client.get("/api/scenarios").json()
+    assert sc and all(c["stages"] for s in sc for c in s["scenes"])
+    r = client.post("/api/scenes/ask", json={"scenario_id": sc[0]["id"], "scene_id": sc[0]["scenes"][0]["id"]}).json()
+    assert r["answerable"] is True and len(r["answers"]) == len(sc[0]["scenes"][0]["stages"])
+    assert all(a["ok"] and a["verdict"] in ("correct", "abstained", "wrong", "hallucinated") for a in r["answers"])
+    assert client.post("/api/scenes/ask", json={"scenario_id": "nope", "scene_id": "x"}).status_code == 404
+
+
+def test_시나리오_데이터가_평가_질문과_맞는다(settings, questions):
+    from app.scenarios import load_scenarios, validate_scenarios
+
+    scenarios = load_scenarios(settings.questions_file.parent / "scenarios.json")
+    assert validate_scenarios(scenarios, questions) == []
+
+
+def test_ask_는_평가_질문과_같은_문장이면_정답_판정을_붙인다(client):
+    known = client.post(
+        "/api/ask", json={"question": "재택근무는 일주일에 며칠까지 할 수 있나요?", "stages": [1]}
+    ).json()
+    assert known["answerable"] is True and known["answers"][0]["verdict"] in ("correct", "abstained", "wrong")
+    free = client.post("/api/ask", json={"question": "점심 메뉴 추천해 주세요", "stages": [1]}).json()
+    assert free["answerable"] is None and "verdict" not in free["answers"][0]
+
+
+def test_화면에서_평가를_시작하면_끝난_뒤_결과가_저장되어_읽힌다(client):
+    import time
+
+    assert client.get("/api/eval/latest").status_code == 404
+    est = client.post("/api/eval/estimate").json()
+    assert est["questions"] == 51 and est["stages"] == 5 and est["calls"] > 0
+    assert client.post("/api/eval/start", content="x", headers={"content-type": "text/plain"}).status_code == 415
+    assert client.post("/api/eval/start", json={}).status_code == 200
+    for _ in range(100):
+        st = client.get("/api/eval/status").json()
+        if st["state"] != "running":
+            break
+        time.sleep(0.1)
+    assert st["state"] == "done" and st["done"] == st["total"] == 255, st
+    latest = client.get("/api/eval/latest").json()
+    assert latest["mode"] == "fake" and len(latest["stages"]) == 5
+
+
+def test_auto_는_두_키가_모두_있으면_claude_를_고른다(monkeypatch):
+    for k in ("AX_MODEL", "AX_LLM"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("AX_LLM", "auto")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x" * 20)
+    monkeypatch.setenv("GEMINI_API_KEY", "y" * 20)
+    assert load_settings().llm == "claude"

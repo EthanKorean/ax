@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { DocFull, DocInfo } from './types'
 
-export function Docs() {
+export function Docs({ company }: { company?: string }) {
   const [docs, setDocs] = useState<DocInfo[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [open, setOpen] = useState<DocFull | null>(null)
@@ -26,8 +26,8 @@ export function Docs() {
   return (
     <div className="docs">
       <p className="muted">
-        가상의 회사 ‘한빛테크’의 규정집입니다(문서 {docs.length}개). 폐기된 2024년판 문서는 일부러 섞어 두었습니다.
-        단계가 이 함정을 어떻게 다루는지 보세요.
+        AI가 참고하는 가상 회사 ‘{company ?? '…'}’의 규정집입니다(문서 {docs.length}개). 옛 규정(폐기된 2024년판)을
+        일부러 섞어 두었습니다. AI가 옛 규정에 속는지 보기 위해서입니다.
       </p>
       <div className="doclist">
         <ul>

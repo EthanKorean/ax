@@ -10,6 +10,7 @@ export type Outcome = 'correct' | 'abstained' | 'wrong' | 'hallucinated' | 'erro
 
 export interface Health {
   status: string
+  company: string // 가상 회사 이름(서버의 COMPANY 한 곳에서 정한다)
   llm: {
     mode: LlmMode
     model: string
@@ -67,6 +68,61 @@ export interface AnswerErr {
 }
 
 export type AskAnswer = AnswerOk | AnswerErr
+
+/** 레슨 본문에서 풀어 주는 용어. words 중 하나가 본문에 나오면 설명을 보여 준다. */
+export interface GlossaryTerm {
+  term: string // 사전에 보이는 이름
+  words: string[] // 본문에서 찾을 말
+  definition: string
+}
+
+// ---------------------------------------------------------------- 시나리오
+
+export interface Scene {
+  id: string
+  qid: string
+  question: string // 장면에서 민준이 묻는 말
+  title: string
+  situation: string // 이야기 속 상황
+  stages: number[] // 비교해서 보여 줄 단계
+  stuck: string // 앞 단계에서 막힌 것
+  changed: string[] // 이번 단계에서 바꾼 것
+  expected: string // 사람이 읽는 정답 설명
+  watch: string // 이 장면에서 무엇을 볼지
+}
+
+export interface Scenario {
+  id: string
+  title: string
+  intro: string
+  scenes: Scene[]
+}
+
+/** 장면 하나에 한 단계가 답한 결과. verdict 는 평가 질문의 정답·함정 문구로 자동 판정한다. */
+export type SceneAnswer = (AnswerOk & { verdict: Outcome }) | AnswerErr
+
+export interface SceneResult {
+  question: string
+  answerable: boolean
+  answers: SceneAnswer[]
+}
+
+// ---------------------------------------------------------------- LLM 설정
+
+export interface LlmProvider {
+  id: string
+  name: string
+  note: string
+  models: string[]
+  needs_key: boolean
+  has_key: boolean // 키가 서버에 있는지만 알려 준다(값은 받지 않는다)
+  key_url: string | null
+}
+
+export interface LlmOptions {
+  current: { provider: string; model: string }
+  providers: LlmProvider[]
+}
 
 // ---------------------------------------------------------------- 문서
 

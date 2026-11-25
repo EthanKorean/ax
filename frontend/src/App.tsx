@@ -4,10 +4,13 @@ import { Compare } from './Compare'
 import { Docs } from './Docs'
 import { Evaluate } from './Evaluate'
 import { Learn } from './Learn'
+import { LlmSettings } from './LlmSettings'
+import { Scenarios } from './Scenarios'
 import type { Health } from './types'
 
 const TABS = [
   { id: 'learn', label: '학습' },
+  { id: 'scenario', label: '시나리오' },
   { id: 'compare', label: '비교' },
   { id: 'eval', label: '평가' },
   { id: 'docs', label: '문서' },
@@ -40,30 +43,26 @@ export function App() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
 
-  useEffect(() => {
-    let alive = true
-    const poll = () =>
+  const loadHealth = useCallback(
+    () =>
       api<Health>('/api/health')
         .then((h) => {
-          if (alive) {
-            setHealth(h)
-            setDown(null)
-          }
+          setHealth(h)
+          setDown(null)
         })
         .catch((e: Error) => {
-          if (alive) {
-            setHealth(null)
-            setDown(e.message)
-          }
-        })
-    poll()
-    const t = setInterval(poll, 10000)
-    return () => {
-      alive = false
-      clearInterval(t)
-    }
-  }, [])
+          setHealth(null)
+          setDown(e.message)
+        }),
+    [],
+  )
+  useEffect(() => {
+    loadHealth()
+    const t = setInterval(loadHealth, 10000)
+    return () => clearInterval(t)
+  }, [loadHealth])
 
+  const modelKey = `${health?.llm.mode}/${health?.llm.model}` // 모델이 바뀌면 이전 모델의 답이 남지 않게 화면 상태를 새로 시작한다
   const tryQuestion = (q: string) => {
     setPrefill({ question: q, nonce: Date.now() })
     go('compare')
@@ -74,7 +73,7 @@ export function App() {
       <header className="top">
         <div className="brand">
           <h1>ax</h1>
-          <span>사내 규정 Q&A, 단계별로 나아지는 과정을 숫자로 보기</span>
+          <span>사내 규정 질문에 AI가 답하게 만들며, 5단계로 나아지는 과정을 직접 확인해 보세요</span>
         </div>
         <nav aria-label="화면">
           {TABS.map((t) => (
@@ -88,6 +87,7 @@ export function App() {
             </button>
           ))}
         </nav>
+        <LlmSettings health={health} onChanged={loadHealth} />
       </header>
 
       {down && (
@@ -97,17 +97,17 @@ export function App() {
       )}
       {health?.llm.mode === 'fake' && (
         <div className="banner warn" role="status">
-          시연용 가짜 LLM으로 동작 중입니다. 화면은 쓸 수 있지만 <b>답변과 숫자는 실제 LLM 성능이 아닙니다.</b> 실제로
-          보려면 <code>./scripts/init.sh</code>(Claude) 또는 <code>./scripts/vault.sh set GEMINI_API_KEY</code>(Gemini
-          무료 등급)로 API 키를 보관하세요.
+          지금은 <b>시연용 가짜 AI</b>로 동작 중입니다. 화면은 그대로 쓸 수 있지만, 답과 숫자는 실제 AI의 성능이
+          아닙니다. 실제 AI로 보려면 오른쪽 위 <b>모델</b> 버튼에서 API 키를 입력하세요.
         </div>
       )}
 
       <main>
-        {tab === 'learn' && <Learn onTry={tryQuestion} onGo={go} />}
+        {tab === 'learn' && <Learn key={modelKey} onTry={tryQuestion} onGo={go} />}
+        {tab === 'scenario' && <Scenarios key={modelKey} onCompare={tryQuestion} />}
         {tab === 'compare' && <Compare prefill={prefill} onConsume={() => setPrefill(null)} health={health} />}
-        {tab === 'eval' && <Evaluate />}
-        {tab === 'docs' && <Docs />}
+        {tab === 'eval' && <Evaluate health={health} />}
+        {tab === 'docs' && <Docs company={health?.company} />}
       </main>
     </div>
   )

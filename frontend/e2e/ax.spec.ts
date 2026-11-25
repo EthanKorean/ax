@@ -4,15 +4,19 @@ const SHOTS = 'test-results/screens'
 
 test('학습: 레슨 경로와 이동, 직접 해 보기 → 비교 화면', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: /기준선/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /그냥 물어보면/ })).toBeVisible()
   const steps = page.locator('.path .step')
   await expect(steps).toHaveCount(6)
   await expect(page.locator('.sec h3').first()).toHaveText('한 줄 목표')
   await page.getByRole('button', { name: '다음 레슨 →' }).click()
   await expect(page.getByRole('heading', { name: /기본 RAG/ })).toBeVisible()
   await page.getByRole('button', { name: '← 이전' }).click()
-  await expect(page.getByRole('heading', { name: /기준선/ })).toBeVisible()
-  await page.getByRole('button', { name: /비교 화면에서 묻기 · 입사 첫해/ }).click()
+  await expect(page.getByRole('heading', { name: /그냥 물어보면/ })).toBeVisible()
+  // 직접 해 보기: 레슨 안에서 바로 묻는다(0단계는 한 단계만)
+  await page.getByRole('button', { name: /입사 첫해에는 연차가 며칠/ }).click()
+  await expect(page.locator('.tryit .sc-answer')).toHaveCount(1)
+  await expect(page.locator('.tryit .verdict')).toHaveCount(1)
+  await page.getByRole('button', { name: /5단계 모두 비교해 보기/ }).click()
   await expect(page).toHaveURL(/#compare/)
   await expect(page.locator('.card')).toHaveCount(5)
   await expect(page.locator('#q')).toHaveValue(/입사 첫해/)
@@ -20,15 +24,33 @@ test('학습: 레슨 경로와 이동, 직접 해 보기 → 비교 화면', asy
 
 test('학습에서 보낸 질문은 비교 탭에 다시 들어가도 또 묻지 않는다', async ({ page }) => {
   let asks = 0
-  await page.route('**/api/ask', (r) => { asks++; return r.continue() })
+  await page.route('**/api/ask', (r) => {
+    asks++
+    return r.continue()
+  })
   await page.goto('/')
-  await page.getByRole('button', { name: /비교 화면에서 묻기 · 입사 첫해/ }).click()
+  await page.getByRole('button', { name: /입사 첫해에는 연차가 며칠/ }).click()
+  await expect(page.locator('.tryit .sc-answer')).toHaveCount(1)
+  expect(asks).toBe(1) // 레슨 안에서 한 번
+  await page.getByRole('button', { name: /5단계 모두 비교해 보기/ }).click()
   await expect(page.locator('.card')).toHaveCount(5)
+  expect(asks).toBe(2) // 비교 화면으로 넘기면 5단계를 한 번 더
   await page.getByRole('button', { name: '문서', exact: true }).click()
   await page.getByRole('button', { name: '비교', exact: true }).click()
   await expect(page.locator('#q')).toHaveValue('')
   await expect(page.locator('.card')).toHaveCount(0)
-  expect(asks).toBe(1)
+  expect(asks).toBe(2) // 돌아와도 다시 묻지 않는다
+})
+
+test('직접 해 보기: 레슨 단계와 바로 앞 단계 두 개만 보여 준다', async ({ page }) => {
+  await page.goto('/')
+  await page
+    .getByRole('button', { name: /기본 RAG/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: /재택근무는 일주일에 며칠/ }).click()
+  const stages = page.locator('.tryit .sc-answer .pill')
+  await expect(stages).toHaveText(['단계 0', '단계 1'])
 })
 
 test('비교: 5단계 답변, 확장된 검색어, 근거 열기', async ({ page }) => {
@@ -37,10 +59,13 @@ test('비교: 5단계 답변, 확장된 검색어, 근거 열기', async ({ page
   await page.getByRole('button', { name: '물어보기' }).click()
   await expect(page.locator('.card')).toHaveCount(5)
   const names = await page.locator('.card h3').allTextContents()
-  expect(names).toEqual(['LLM만', '기본 RAG', '구조 청킹', '질의 확장', '근거 기반 답변'])
+  expect(names).toEqual(['기본 LLM 사용', '기본 RAG', '구조 청킹', '질의 확장', '근거 기반 답변'])
   await expect(page.locator('.card[data-stage="3"] .queries')).toContainText('연차')
   await expect(page.locator('.card[data-stage="0"] .sources')).toHaveCount(0)
-  await page.locator('.card[data-stage="4"]').getByRole('button', { name: /붙인 근거/ }).click()
+  await page
+    .locator('.card[data-stage="4"]')
+    .getByRole('button', { name: /붙인 근거/ })
+    .click()
   await expect(page.locator('.card[data-stage="4"] .sources li').first()).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/compare.png`, fullPage: true })
 })
@@ -51,7 +76,9 @@ test('비교: 빈 질문은 보낼 수 없다', async ({ page }) => {
 })
 
 test('비교: 서버가 500 글자만 돌려줘도 친절한 안내가 나온다', async ({ page }) => {
-  await page.route('**/api/ask', (r) => r.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' }))
+  await page.route('**/api/ask', (r) =>
+    r.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' }),
+  )
   await page.goto('/#compare')
   await page.locator('#q').fill('테스트 질문')
   await page.getByRole('button', { name: '물어보기' }).click()
@@ -68,12 +95,12 @@ test('백엔드가 꺼지면 상단에 안내 배너가 뜬다', async ({ page }
 
 test('평가: 단계별 표, 가짜 LLM 경고, 질문별 보기', async ({ page }) => {
   await page.goto('/#eval')
-  await expect(page.locator('.banner.warn').first()).toContainText('가짜 LLM')
+  await expect(page.locator('.banner.warn').first()).toContainText('가짜 AI')
   await expect(page.locator('table.metrics').first().locator('tbody tr')).toHaveCount(5)
   await expect(page.locator('table.metrics').first()).toContainText('정답률')
   await expect(page.getByRole('heading', { name: /질문 유형별/ })).toBeVisible()
-  await page.getByRole('button', { name: /^0 LLM만$/ }).click()
-  await expect(page.getByRole('heading', { name: /단계 0 LLM만/ })).toBeVisible()
+  await page.getByRole('button', { name: /^0 기본 LLM 사용$/ }).click()
+  await expect(page.getByRole('heading', { name: /단계 0 기본 LLM 사용/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /고쳐진 것/ })).toHaveCount(0)
   await page.getByRole('button', { name: /^4 근거 기반 답변$/ }).click()
   await page.getByRole('button', { name: '전부' }).click()
@@ -91,11 +118,43 @@ test('문서: 14개와 폐기 문서 표시, 내용 보기', async ({ page }) =>
   await expect(page.locator('.docview pre')).toContainText('근무')
 })
 
-test('평가 결과가 없으면 실행 방법을 안내한다', async ({ page }) => {
-  await page.route('**/api/eval/latest', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'x' }) }))
+test('평가 결과가 없으면 무엇을 평가하는지 설명하고 실행 버튼을 보여 준다', async ({ page }) => {
+  await page.route('**/api/eval/latest', (r) =>
+    r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'x' }) }),
+  )
   await page.goto('/#eval')
   await expect(page.getByRole('heading', { name: '아직 평가 결과가 없습니다' })).toBeVisible()
-  await expect(page.locator('pre')).toContainText('./scripts/eval.sh')
+  await expect(page.locator('.evalintro')).toContainText('5단계 모두에 똑같이 물어보고')
+  await expect(page.getByRole('button', { name: '평가 실행' })).toBeEnabled()
+})
+
+test('평가: 화면에서 실행하면 진행률이 보이고 끝나면 결과 표가 나타난다', async ({ page }) => {
+  let started = false
+  let polls = 0
+  let finished = false
+  await page.route('**/api/eval/latest', (r) =>
+    finished
+      ? r.continue()
+      : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'x' }) }),
+  )
+  await page.route('**/api/eval/start', (r) => {
+    started = true
+    return r.fulfill({ json: { state: 'running', done: 10, total: 255, message: '' } })
+  })
+  await page.route('**/api/eval/status', (r) => {
+    if (!started) return r.fulfill({ json: { state: 'idle', done: 0, total: 0, message: '' } })
+    polls++
+    finished = polls > 1
+    return r.fulfill({
+      json: finished
+        ? { state: 'done', done: 255, total: 255, message: '' }
+        : { state: 'running', done: 10, total: 255, message: '' },
+    })
+  })
+  await page.goto('/#eval')
+  await page.getByRole('button', { name: '평가 실행' }).click()
+  await expect(page.getByRole('progressbar', { name: '평가 진행률' })).toBeVisible()
+  await expect(page.locator('table.metrics').first()).toBeVisible({ timeout: 8000 })
 })
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -104,13 +163,176 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 })
     for (const tab of ['learn', 'compare', 'eval', 'docs']) {
       await page.goto(`/#${tab}`)
-      if (tab === 'compare') { await page.locator('#q').fill('복지포인트는 얼마인가요?'); await page.getByRole('button', { name: '물어보기' }).click(); await expect(page.locator('.card')).toHaveCount(5) }
+      if (tab === 'compare') {
+        await page.locator('#q').fill('복지포인트는 얼마인가요?')
+        await page.getByRole('button', { name: '물어보기' }).click()
+        await expect(page.locator('.card')).toHaveCount(5)
+      }
       if (tab === 'eval') await expect(page.locator('table.metrics').first()).toBeVisible()
       if (tab === 'docs') await expect(page.locator('.doc').first()).toBeVisible()
       if (tab === 'learn') await expect(page.locator('.learn article h2')).toBeVisible()
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
       expect(overflow, `${tab} 가로 스크롤`).toBeLessThanOrEqual(0)
       await page.screenshot({ path: `${SHOTS}/${tab}-${scheme}-mobile.png`, fullPage: true })
     }
   })
 }
+
+test('LLM 설정: 키 없이 Gemini 를 고르면 오류, 키는 입력칸에 가려지고 적용 뒤 비워진다', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /모델:/ }).click()
+  const panel = page.getByRole('dialog', { name: 'LLM 설정' })
+  await expect(panel.getByRole('radio', { name: '가짜 LLM' })).toHaveAttribute('aria-checked', 'true')
+  await panel.getByRole('radio', { name: 'Gemini' }).click()
+  await expect(panel.locator('select')).toHaveValue('gemini-3.5-flash-lite')
+  await expect(panel.getByLabel('API 키')).toHaveAttribute('type', 'password')
+  // 키 없이 적용 → 서버가 거부하고 화면에 이유가 보인다(설정은 그대로)
+  await panel.getByRole('button', { name: '적용' }).click()
+  await expect(panel.getByRole('alert')).toContainText('API 키를 입력하세요')
+  await expect(page.getByRole('button', { name: /모델:/ })).toContainText('가짜 LLM')
+  // 형식이 틀린 키도 거부
+  await panel.getByLabel('API 키').fill('짧음')
+  await panel.getByRole('button', { name: '적용' }).click()
+  await expect(panel.getByRole('alert')).toContainText('형식')
+})
+
+test('LLM 설정: 적용하면 패널이 닫히고 키 입력칸은 비워진다(서버 응답은 가짜로 대체)', async ({ page }) => {
+  let sent: Record<string, string> | null = null
+  const options = {
+    current: { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+    providers: [
+      {
+        id: 'gemini',
+        name: 'Gemini',
+        note: 'n',
+        models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+        needs_key: true,
+        has_key: true,
+        key_url: null,
+      },
+      { id: 'fake', name: '가짜 LLM', note: 'n', models: ['fake'], needs_key: false, has_key: false, key_url: null },
+    ],
+  }
+  await page.route('**/api/llm', (r) => {
+    if (r.request().method() === 'POST') sent = r.request().postDataJSON()
+    return r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...options, saved: true }),
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: /모델:/ }).click()
+  const panel = page.getByRole('dialog', { name: 'LLM 설정' })
+  await panel.locator('select').selectOption('gemini-3.5-flash-lite')
+  await panel.getByLabel('API 키').fill('AIza-test-key-12345')
+  await panel.getByRole('button', { name: '적용' }).click()
+  await expect(panel).toHaveCount(0)
+  expect(sent).toEqual({
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+    api_key: 'AIza-test-key-12345',
+    save: true,
+  })
+  await page.getByRole('button', { name: /모델:/ }).click()
+  await expect(page.getByLabel('API 키')).toHaveValue('') // 다시 열어도 키가 남아 있지 않다
+  await expect(page.getByLabel('API 키')).toHaveAttribute('placeholder', /이미 있음/)
+})
+
+test('LLM 설정 패널: 모바일 폭에서도 화면 밖으로 나가지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /모델:/ }).click()
+  const box = await page.getByRole('dialog', { name: 'LLM 설정' }).boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+  await page.screenshot({ path: `${SHOTS}/llm-panel-mobile.png` })
+})
+
+test('LLM 설정: 초기화는 확인을 받고 처음 상태로 되돌린다', async ({ page }) => {
+  let resets = 0
+  await page.route('**/api/llm/reset', (r) => {
+    resets++
+    return r.continue()
+  })
+  page.once('dialog', (d) => d.dismiss()) // 취소하면 아무 일도 없다
+  await page.goto('/')
+  await page.getByRole('button', { name: /모델:/ }).click()
+  const panel = page.getByRole('dialog', { name: 'LLM 설정' })
+  await panel.getByRole('button', { name: '초기화' }).click()
+  expect(resets).toBe(0)
+  page.once('dialog', (d) => d.accept())
+  await panel.getByRole('button', { name: '초기화' }).click()
+  await expect.poll(() => resets).toBe(1)
+  await expect(page.getByRole('button', { name: /모델:/ })).toContainText('가짜 LLM')
+})
+
+test('시나리오: 장면을 고르고 물어보면 단계별 답에 정답 판정과 정답 설명이 붙는다', async ({ page }) => {
+  await page.goto('/#scenario')
+  await expect(page.getByRole('heading', { name: /신입 민준의 첫 주/ })).toBeVisible()
+  await expect(page.locator('.sc-steps .chip')).toHaveCount(4)
+  await expect(page.locator('.bubble.me')).toContainText('입사 첫해에는 연차가 며칠')
+  await page.getByRole('button', { name: /챗봇에게 물어보기/ }).click()
+  await expect(page.locator('.sc-answer')).toHaveCount(2)
+  await expect(page.locator('.sc-answer .verdict')).toHaveCount(2)
+  await expect(page.locator('.sc-expected')).toContainText('12일')
+  await page.screenshot({ path: `${SHOTS}/scenario.png`, fullPage: true })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: `${SHOTS}/scenario-dark-mobile.png`, fullPage: true })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // 다음 장면: 아직 안 물어봤으니 다시 질문 버튼이 보이고, 앞 장면은 ✓ 로 표시된다
+  await page.getByRole('button', { name: '다음 장면 →' }).click()
+  await expect(page.getByRole('button', { name: /챗봇에게 물어보기/ })).toBeVisible()
+  await expect(page.locator('.sc-steps .chip').first()).toContainText('✓')
+})
+
+test("시나리오: 규정에 없는 질문은 '없다고 답함'이 정답이고 5단계 비교로 이어진다", async ({ page }) => {
+  await page.goto('/#scenario')
+  await page.getByRole('button', { name: /사내 어린이집/ }).click()
+  await page.getByRole('button', { name: /챗봇에게 물어보기/ }).click()
+  await expect(page.locator('.sc-expected')).toContainText('확인되지 않는다')
+  await page.getByRole('button', { name: '5단계 모두 비교해 보기' }).click()
+  await expect(page).toHaveURL(/#compare/)
+  await expect(page.locator('.card')).toHaveCount(5)
+})
+
+test('LLM 설정: 암호화 저장에 실패하면 패널을 닫지 않고 알려 준다', async ({ page }) => {
+  const options = {
+    current: { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
+    providers: [
+      {
+        id: 'gemini',
+        name: 'Gemini',
+        note: 'n',
+        models: ['gemini-3.5-flash-lite'],
+        needs_key: true,
+        has_key: true,
+        key_url: null,
+      },
+    ],
+  }
+  await page.route('**/api/llm', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...options, saved: false }) }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: /모델:/ }).click()
+  const panel = page.getByRole('dialog', { name: 'LLM 설정' })
+  await panel.getByLabel('API 키').fill('AIza-test-key-12345')
+  await panel.getByRole('button', { name: '적용' }).click()
+  await expect(panel.getByRole('alert')).toContainText('저장')
+})
+
+test('용어 풀이: 레슨 본문의 어려운 말에 밑줄이 있고 올리면 설명이 뜬다', async ({ page }) => {
+  await page.goto('/')
+  const term = page.locator('abbr.term').first()
+  await expect(term).toBeVisible()
+  await expect(term).toHaveAttribute('data-def', /.+: .+/)
+  await term.hover()
+  await page.screenshot({ path: `${SHOTS}/glossary-hover.png` })
+  await page.getByText('용어 사전').click()
+  await expect(page.locator('.glossary dt').first()).toBeVisible()
+})
