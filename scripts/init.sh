@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 처음 한 번 실행하는 설정: 파이썬 가상환경, 프론트 패키지, .env, (선택) Anthropic API 키 보관.
+# 설치(install.sh)에 더해 (선택) Anthropic API 키를 터미널에서 보관한다. 키는 화면의 '모델' 버튼으로도 넣을 수 있다.
 #
 #   ./scripts/init.sh           설치하고, 보관된 API 키가 없으면 물어본다(건너뛰면 가짜 LLM 으로 동작)
 #   ./scripts/init.sh --ask     보관된 API 키가 있어도 새로 입력받는다
@@ -25,22 +25,9 @@ for a in "$@"; do
   esac
 done
 
-command -v openssl >/dev/null || die "openssl 이 필요합니다."
-command -v node >/dev/null && command -v npm >/dev/null || die "Node.js(npm)가 필요합니다. https://nodejs.org 또는 brew install node"
-python_ok || die "Python 3.10 이상이 필요합니다(python3 --version 확인). macOS: brew install python"
+./scripts/install.sh  # 설치(가상환경·패키지·.env)
 
-info "1/4 파이썬 가상환경과 패키지"
-[ -d backend/.venv ] || python3 -m venv backend/.venv
-backend/.venv/bin/python -m pip install --quiet --upgrade pip
-backend/.venv/bin/python -m pip install --quiet -r backend/requirements-dev.txt
-
-info "2/4 프론트엔드 패키지"
-(cd frontend && npm install --no-audit --no-fund --silent)
-
-info "3/4 .env (포트·모델 같은 비밀이 아닌 설정)"
-if [ -f .env ]; then info ".env 가 이미 있어 그대로 둡니다."; else cp .env.example .env; info ".env 를 만들었습니다."; fi
-
-info "4/4 Anthropic API 키"
+info "API 키(선택)"
 have=0
 if [ -f "$VAULT_FILE" ] && vault_get ANTHROPIC_API_KEY >/dev/null 2>&1; then have=1; fi
 if [ "$nokey" = 1 ]; then

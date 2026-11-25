@@ -3,7 +3,7 @@
 # 처음이면 브라우저를 한 번 받는다(npx playwright install chromium).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ] || { echo "먼저 ./scripts/init.sh 를 실행하세요." >&2; exit 1; }
+[ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ] || { echo "먼저 ./install.sh 를 실행하세요." >&2; exit 1; }
 for p in 7110 7111; do
   if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then echo "시험용 포트 $p 가 사용 중입니다." >&2; exit 1; fi
 done

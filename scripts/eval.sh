@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 . ./scripts/lib/common.sh
 
-[ -x backend/.venv/bin/python ] || die "먼저 ./scripts/init.sh 를 실행하세요."
+[ -x backend/.venv/bin/python ] || die "먼저 ./install.sh 를 실행하세요."
 load_env
 args=()
 for a in "$@"; do

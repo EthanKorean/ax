@@ -7,7 +7,13 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 . ./scripts/lib/common.sh
 
-[ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ] || die "먼저 ./scripts/init.sh 를 실행하세요."
+if [ ! -f .install-stamp ] && [ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ]; then
+  deps_fingerprint > .install-stamp  # 이전 버전으로 이미 설치한 경우: 다시 설치하지 않고 지문만 기록한다
+fi
+if install_needed; then  # 처음 실행이거나 패키지 목록이 바뀐 경우
+  info "설치가 필요해 먼저 설치합니다(처음에는 몇 분 걸릴 수 있습니다)."
+  ./scripts/install.sh
+fi
 load_env
 export AX_FRONTEND_PORT="${AX_FRONTEND_PORT:-7100}" AX_BACKEND_PORT="${AX_BACKEND_PORT:-7101}"
 if [ "${1:-}" = "--fake" ]; then export AX_LLM=fake; else load_api_key; fi
@@ -26,11 +32,9 @@ trap "exit 130" INT; trap "exit 143" TERM; trap cleanup EXIT  # INT/TERM 은 종
 mode="가짜 LLM(시연용)"
 if [ "${AX_LLM:-auto}" != fake ]; then
   if [ "${AX_LLM:-auto}" = gemini ] || { [ "${AX_LLM:-auto}" = auto ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -n "${GEMINI_API_KEY:-}" ]; }; then
-    gm="${AX_MODEL:-}"; case "$gm" in ""|claude*) gm=gemini-2.5-flash ;; esac
-    mode="Gemini($gm), 키: ${api_key_source:-환경변수}"
+    mode="Gemini, 키: ${api_key_source:-환경변수}"
   elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-    cm="${AX_MODEL:-}"; case "$cm" in ""|gemini*) cm=claude-opus-5-5 ;; esac
-    mode="Claude($cm), 키: ${api_key_source:-환경변수}"
+    mode="Claude, 키: ${api_key_source:-환경변수}"
   fi
 fi
 info "LLM: $mode"

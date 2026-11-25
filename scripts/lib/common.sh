@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-# init.sh, run.sh, eval.sh, test.sh 가 공유하는 함수. macOS 기본 bash 3.2 호환.
+# install.sh, init.sh, run.sh, eval.sh, test.sh 가 공유하는 함수. macOS 기본 bash 3.2 호환.
 
 die() { echo "[ax] $*" >&2; exit 1; }
 info() { echo "[ax] $*" >&2; }
+
+# 설치에 영향을 주는 파일(파이썬 패키지 목록, 프론트 패키지 잠금 파일)의 지문. 이 값이 바뀌면 다시 설치해야 한다.
+deps_fingerprint() {
+  cat backend/requirements.txt backend/requirements-dev.txt frontend/package.json frontend/package-lock.json 2>/dev/null \
+    | { shasum -a 256 2>/dev/null || sha256sum; } | cut -d' ' -f1
+}
+
+# 설치가 안 돼 있거나, 마지막 설치 뒤 패키지 목록이 바뀌었으면 0(= 설치 필요)
+install_needed() {
+  [ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ] || return 0
+  [ "$(cat .install-stamp 2>/dev/null)" = "$(deps_fingerprint)" ] || return 0
+  return 1
+}
 
 # .env 에서 AX_ 로 시작하는 설정만 읽는다(source 하지 않으므로 .env 에 쉘 코드가 있어도 실행되지 않는다). 이미 지정된 환경변수가 우선.
 load_env() {
