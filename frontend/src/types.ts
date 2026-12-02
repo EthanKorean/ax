@@ -94,7 +94,7 @@ export interface Scene {
 export interface Scenario {
   id: string
   title: string
-  intro: string
+  intro: string[] // 소개를 짧은 항목으로
   scenes: Scene[]
 }
 
@@ -176,6 +176,8 @@ export interface Lesson {
   stage: number | null
   title: string
   duration: string
+  short: string // 목록에 보일 짧은 이름(단계 없는 레슨)
+  badge: string // 목록의 동그라미 표시(단계 없는 레슨)
   try_questions: string[]
   sections: Section[]
 }

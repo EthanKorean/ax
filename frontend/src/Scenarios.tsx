@@ -44,7 +44,11 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
   return (
     <div className="scenario">
       <h2>{scenario.title}</h2>
-      <p className="muted">{scenario.intro}</p>
+      <ul className="sc-intro">
+        {scenario.intro.map((t, i) => (
+          <li key={`${i}-${t}`}>{t}</li>
+        ))}
+      </ul>
 
       <ol className="sc-steps" aria-label="장면">
         {scenario.scenes.map((c, i) => (
@@ -69,23 +73,22 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
         <div className="bubble me">
           <small>민준의 질문</small>“{scene.question}”
         </div>
-        <div className="sc-guide">
-          <h3>가이드</h3>
-          <p>
+        <ul className="sc-guide" aria-label="가이드">
+          <li>
             <b>막힌 것</b> {scene.stuck}
-          </p>
-          <div>
-            <b>이번에 바꾼 것</b>
+          </li>
+          <li>
+            <b>바꾼 것</b>
             <ul>
               {scene.changed.map((c) => (
                 <li key={c}>{c}</li>
               ))}
             </ul>
-          </div>
-          <p>
+          </li>
+          <li>
             <b>볼 것</b> {scene.watch}
-          </p>
-        </div>
+          </li>
+        </ul>
         {!result && (
           <>
             <button className="primary" disabled={busy} onClick={ask}>

@@ -35,3 +35,11 @@ def test_용어_사전은_형식이_맞고_용어가_겹치지_않는다(setting
     assert terms and all(t["term"] and t["words"] and t["definition"] for t in terms)
     words = [w for t in terms for w in t["words"]]
     assert len(words) == len(set(words)), "같은 말이 두 용어에 들어 있으면 어느 설명을 보일지 알 수 없다"
+
+
+def test_단계_없는_레슨은_짧은_이름과_표시를_가진다():
+    t = "---\ntitle: 긴 제목 — 설명\nduration: 5분\nshort: 짧게\nbadge: ▶\n---\n## 본문\n내용\n"
+    l = parse_lesson("x", t)
+    assert (l.stage, l.short, l.badge) == (None, "짧게", "▶")
+    d = parse_lesson("y", "---\ntitle: T\nduration: 5분\n---\n## 본문\n내용\n")
+    assert (d.short, d.badge) == ("", "★")  # 생략하면 제목·★ 로 보인다(화면에서 대체)

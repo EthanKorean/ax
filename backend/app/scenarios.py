@@ -27,7 +27,7 @@ class Scene:
 class Scenario:
     id: str
     title: str
-    intro: str
+    intro: list[str]  # 소개를 짧은 항목으로
     scenes: list[Scene]
 
 
@@ -44,6 +44,8 @@ def validate_scenarios(scenarios: list[Scenario], questions: list[EvalQuestion])
     problems: list[str] = []
     seen: set[str] = set()
     for s in scenarios:
+        if not isinstance(s.intro, list) or not all(isinstance(t, str) for t in s.intro):
+            problems.append(f"{s.id}: intro 는 문자열 목록이어야 합니다")
         for c in s.scenes:
             where = f"{s.id}/{c.id}"
             if where in seen:

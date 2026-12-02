@@ -30,7 +30,7 @@ def test_health_and_lists(client):
     assert h["status"] == "ok" and h["llm"]["mode"] == "fake" and h["documents"] == 14
     assert len(client.get("/api/stages").json()) == 5
     assert len(client.get("/api/docs").json()) == 14
-    assert len(client.get("/api/lessons").json()) == 6
+    assert len(client.get("/api/lessons").json()) == 7
     assert client.get("/api/docs/nope").status_code == 404
 
 

@@ -3,24 +3,18 @@ import { api } from './api'
 import { Compare } from './Compare'
 import { Docs } from './Docs'
 import { Evaluate } from './Evaluate'
+import { Home } from './Home'
 import { Learn } from './Learn'
 import { LlmSettings } from './LlmSettings'
+import { GITHUB_URL } from './links'
 import { useServerStatus } from './useServerStatus'
 import { Scenarios } from './Scenarios'
+import { TABS, type Page } from './tabs'
 import type { Health } from './types'
 
-const TABS = [
-  { id: 'learn', label: '학습' },
-  { id: 'scenario', label: '시나리오' },
-  { id: 'compare', label: '비교' },
-  { id: 'eval', label: '평가' },
-  { id: 'docs', label: '문서' },
-] as const
-type Tab = (typeof TABS)[number]['id']
-
-const fromHash = (): Tab => {
+const fromHash = (): Page => {
   const h = window.location.hash.replace('#', '')
-  return (TABS.find((t) => t.id === h)?.id ?? 'learn') as Tab
+  return TABS.find((t) => t.id === h)?.id ?? 'home'
 }
 
 export interface Prefill {
@@ -29,13 +23,13 @@ export interface Prefill {
 }
 
 export function App() {
-  const [tab, setTab] = useState<Tab>(fromHash)
+  const [tab, setTab] = useState<Page>(fromHash)
   const { live, connected } = useServerStatus()
   const [httpHealth, setHttpHealth] = useState<Health | null>(null)
   const [down, setDown] = useState<string | null>(null)
   const [prefill, setPrefill] = useState<Prefill | null>(null)
 
-  const go = useCallback((t: Tab) => {
+  const go = useCallback((t: Page) => {
     window.location.hash = t
     setTab(t)
   }, [])
@@ -80,11 +74,16 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">
-          <h1>ax</h1>
-          <span>사내 규정 질문에 AI가 답하게 만들며, 5단계로 나아지는 과정을 직접 확인해 보세요</span>
-        </div>
         <nav aria-label="화면">
+          <button
+            className={tab === 'home' ? 'tab home-tab on' : 'tab home-tab'}
+            aria-current={tab === 'home' ? 'page' : undefined}
+            aria-label="홈으로(ax 소개)"
+            title="ax 소개 보기"
+            onClick={() => go('home')}
+          >
+            ax
+          </button>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -96,7 +95,16 @@ export function App() {
             </button>
           ))}
         </nav>
-        <LlmSettings health={health} onChanged={loadHealth} />
+        <div className="brand">
+          <h1 className="sr-only">ax — AI 챗봇 개선 실습</h1>
+          <span>사내 규정 질문에 AI가 답하게 만들며, 5단계로 나아지는 과정을 직접 확인해 보세요</span>
+        </div>
+        <div className="top-right">
+          <a className="gh-link" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="GitHub 저장소 열기">
+            GitHub
+          </a>
+          <LlmSettings health={health} onChanged={loadHealth} />
+        </div>
       </header>
 
       {down && (
@@ -112,6 +120,7 @@ export function App() {
       )}
 
       <main>
+        {tab === 'home' && <Home health={health} onGo={go} />}
         {tab === 'learn' && <Learn key={modelKey} onTry={tryQuestion} onGo={go} />}
         {tab === 'scenario' && <Scenarios key={modelKey} onCompare={tryQuestion} />}
         {tab === 'compare' && (

@@ -5,7 +5,9 @@
   stage: 1            (0~4. 단계와 연결되지 않는 레슨은 생략)
   title: 제목
   duration: 20분
-  try: 질문 하나 | 질문 둘      (비교 화면에서 바로 물어볼 질문)
+  try: 질문 하나 | 질문 둘      (레슨 안에서 바로 물어볼 질문)
+  short: 목록에 보일 짧은 이름   (단계가 없는 레슨용. 생략하면 제목)
+  badge: 목록의 동그라미 표시    (단계가 없는 레슨용. 생략하면 ★)
   ---
   ## 섹션 제목
   본문(문단, '- ' 목록, '1. ' 번호 목록)
@@ -30,6 +32,8 @@ class Lesson:
     stage: int | None
     title: str
     duration: str
+    short: str = ""  # 목록에 보일 짧은 이름(단계 없는 레슨)
+    badge: str = "★"  # 목록의 동그라미 표시(단계 없는 레슨)
     try_questions: list[str] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
 
@@ -59,6 +63,8 @@ def parse_lesson(lesson_id: str, text: str) -> Lesson:
         stage=int(stage) if stage.isdigit() else None,
         title=meta.get("title", lesson_id),
         duration=meta.get("duration", ""),
+        short=meta.get("short", ""),
+        badge=meta.get("badge", "") or "★",
         try_questions=[q.strip() for q in meta.get("try", "").split("|") if q.strip()],
         sections=sections,
     )

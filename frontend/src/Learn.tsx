@@ -11,11 +11,12 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
   const terms = useGlossary()
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [cur, setCur] = useState(() => {
+  // 레슨이 늘거나 순서가 바뀌어도 같은 레슨을 열도록 번호가 아니라 레슨 이름(id)을 기억한다
+  const [curId, setCurId] = useState<string | null>(() => {
     try {
-      return Number(sessionStorage.getItem('ax-lesson') ?? 0) || 0
+      return sessionStorage.getItem('ax-lesson-id')
     } catch {
-      return 0
+      return null
     }
   })
 
@@ -25,9 +26,10 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
       .catch((e: Error) => setErr(e.message))
   }, [])
   const pick = (i: number) => {
-    setCur(i)
+    const id = lessons?.[i]?.id ?? null
+    setCurId(id)
     try {
-      sessionStorage.setItem('ax-lesson', String(i))
+      if (id) sessionStorage.setItem('ax-lesson-id', id)
     } catch {
       /* 저장 못 해도 동작에는 영향 없음 */
     }
@@ -37,7 +39,10 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
   if (err) return <p className="muted">{err}</p>
   if (!lessons) return <p className="muted">불러오는 중…</p>
   if (!lessons.length) return <p className="muted">레슨이 없습니다.</p>
-  const idx = Math.min(cur, lessons.length - 1) // 저장된 번호가 레슨 수보다 크면(레슨이 줄었을 때) 마지막으로 맞춘다
+  const idx = Math.max(
+    0,
+    lessons.findIndex((l) => l.id === curId),
+  ) // 저장된 레슨이 없어졌으면 첫 레슨
   const lesson = lessons[idx]
 
   return (
@@ -51,9 +56,9 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
                 onClick={() => pick(i)}
                 aria-current={i === idx ? 'step' : undefined}
               >
-                <span className="dot">{l.stage != null ? l.stage : '★'}</span>
+                <span className="dot">{l.stage ?? l.badge}</span>
                 <span className="meta">
-                  <b>{l.stage != null ? (stages.find((s) => s.id === l.stage)?.name ?? '') : '정리'}</b>
+                  <b>{l.stage != null ? (stages.find((s) => s.id === l.stage)?.name ?? '') : l.short || l.title}</b>
                   <small>{l.duration}</small>
                 </span>
               </button>

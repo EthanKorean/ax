@@ -3,11 +3,13 @@ import { expect, test } from '@playwright/test'
 const SHOTS = 'test-results/screens'
 
 test('학습: 레슨 경로와 이동, 직접 해 보기 → 비교 화면', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: /그냥 물어보면/ })).toBeVisible()
+  await page.goto('/#learn')
+  await expect(page.getByRole('heading', { name: /기본 개념/ })).toBeVisible() // 첫 레슨은 기본 개념
   const steps = page.locator('.path .step')
-  await expect(steps).toHaveCount(6)
-  await expect(page.locator('.sec h3').first()).toHaveText('한 줄 목표')
+  await expect(steps).toHaveCount(7)
+  await expect(page.locator('.sec h3').first()).toContainText('이 앱은')
+  await page.getByRole('button', { name: '다음 레슨 →' }).click()
+  await expect(page.getByRole('heading', { name: /그냥 물어보면/ })).toBeVisible()
   await page.getByRole('button', { name: '다음 레슨 →' }).click()
   await expect(page.getByRole('heading', { name: /기본 RAG/ })).toBeVisible()
   await page.getByRole('button', { name: '← 이전' }).click()
@@ -28,7 +30,8 @@ test('학습에서 보낸 질문은 비교 탭에 다시 들어가도 또 묻지
     asks++
     return r.continue()
   })
-  await page.goto('/')
+  await page.goto('/#learn')
+  await page.locator('.path .step').filter({ hasText: '기본 LLM 사용' }).click()
   await page.getByRole('button', { name: /입사 첫해에는 연차가 며칠/ }).click()
   await expect(page.locator('.tryit .sc-answer')).toHaveCount(1)
   expect(asks).toBe(1) // 레슨 안에서 한 번
@@ -43,7 +46,7 @@ test('학습에서 보낸 질문은 비교 탭에 다시 들어가도 또 묻지
 })
 
 test('직접 해 보기: 레슨 단계와 바로 앞 단계 두 개만 보여 준다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#learn')
   await page
     .getByRole('button', { name: /기본 RAG/ })
     .first()
@@ -90,7 +93,7 @@ test('비교: 서버가 500 글자만 돌려줘도 친절한 안내가 나온다
 test('백엔드가 꺼지면 상단에 안내 배너가 뜬다', async ({ page }) => {
   await page.routeWebSocket('**/ws/status', (ws) => ws.close()) // 웹소켓이 끊기면 HTTP 로 확인하고
   await page.route('**/api/health', (r) => r.abort()) // 그것도 안 되면 배너를 띄운다
-  await page.goto('/')
+  await page.goto('/#learn')
   await expect(page.getByRole('alert').first()).toContainText('서버에 연결할 수 없습니다')
 })
 
@@ -177,7 +180,7 @@ test('웹소켓: 서버가 밀어 주는 모델 정보가 헤더에 바로 반�
     )
     ws.onClose(() => clearInterval(t))
   })
-  await page.goto('/')
+  await page.goto('/#learn')
   await expect(page.getByRole('button', { name: /모델:/ })).toContainText('gemini-3.5-flash-lite')
 })
 
@@ -185,7 +188,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`화면 모양(${scheme}): 모든 탭, 가로 스크롤 없음(모바일 폭)`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     await page.setViewportSize({ width: 390, height: 844 })
-    for (const tab of ['learn', 'compare', 'eval', 'docs']) {
+    for (const tab of ['home', 'learn', 'scenario', 'compare', 'eval', 'docs']) {
       await page.goto(`/#${tab}`)
       if (tab === 'compare') {
         await page.locator('#q').fill('복지포인트는 얼마인가요?')
@@ -205,7 +208,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('LLM 설정: 키 없이 Gemini 를 고르면 오류, 키는 입력칸에 가려지고 적용 뒤 비워진다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#learn')
   await page.getByRole('button', { name: /모델:/ }).click()
   const panel = page.getByRole('dialog', { name: 'LLM 설정' })
   await expect(panel.getByRole('radio', { name: '가짜 LLM' })).toHaveAttribute('aria-checked', 'true')
@@ -247,7 +250,7 @@ test('LLM 설정: 적용하면 패널이 닫히고 키 입력칸은 비워진다
       body: JSON.stringify({ ...options, saved: true }),
     })
   })
-  await page.goto('/')
+  await page.goto('/#learn')
   await page.getByRole('button', { name: /모델:/ }).click()
   const panel = page.getByRole('dialog', { name: 'LLM 설정' })
   await panel.locator('select').selectOption('gemini-3.5-flash-lite')
@@ -267,7 +270,7 @@ test('LLM 설정: 적용하면 패널이 닫히고 키 입력칸은 비워진다
 
 test('LLM 설정 패널: 모바일 폭에서도 화면 밖으로 나가지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
-  await page.goto('/')
+  await page.goto('/#learn')
   await page.getByRole('button', { name: /모델:/ }).click()
   const box = await page.getByRole('dialog', { name: 'LLM 설정' }).boundingBox()
   expect(box!.x).toBeGreaterThanOrEqual(0)
@@ -282,7 +285,7 @@ test('LLM 설정: 초기화는 확인을 받고 처음 상태로 되돌린다', 
     return r.continue()
   })
   page.once('dialog', (d) => d.dismiss()) // 취소하면 아무 일도 없다
-  await page.goto('/')
+  await page.goto('/#learn')
   await page.getByRole('button', { name: /모델:/ }).click()
   const panel = page.getByRole('dialog', { name: 'LLM 설정' })
   await panel.getByRole('button', { name: '초기화' }).click()
@@ -342,7 +345,7 @@ test('LLM 설정: 암호화 저장에 실패하면 패널을 닫지 않고 알�
   await page.route('**/api/llm', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...options, saved: false }) }),
   )
-  await page.goto('/')
+  await page.goto('/#learn')
   await page.getByRole('button', { name: /모델:/ }).click()
   const panel = page.getByRole('dialog', { name: 'LLM 설정' })
   await panel.getByLabel('API 키').fill('AIza-test-key-12345')
@@ -351,12 +354,86 @@ test('LLM 설정: 암호화 저장에 실패하면 패널을 닫지 않고 알�
 })
 
 test('용어 풀이: 레슨 본문의 어려운 말에 밑줄이 있고 올리면 설명이 뜬다', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#learn')
   const term = page.locator('abbr.term').first()
   await expect(term).toBeVisible()
   await expect(term).toHaveAttribute('data-def', /.+: .+/)
   await term.hover()
   await page.screenshot({ path: `${SHOTS}/glossary-hover.png` })
-  await page.getByText('용어 사전').click()
+  await page.locator('.glossary summary').click()
   await expect(page.locator('.glossary dt').first()).toBeVisible()
+})
+
+test('용어 사전은 자기 영역에서 따로 스크롤되고 단계 목록과 겹치지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await page.goto('/#learn')
+  await page.locator('.path .step').filter({ hasText: '근거 기반' }).click() // 본문이 긴 레슨
+  await page.locator('.glossary summary').click()
+  const dl = page.locator('.glossary dl')
+  const scrollable = await dl.evaluate(
+    (el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto',
+  )
+  expect(scrollable).toBe(true) // 용어가 많아도 사전 영역 안에서만 스크롤된다
+  await page.mouse.move(800, 400) // 본문 위에서 스크롤한다(사전 위에서 돌리면 사전만 스크롤된다)
+  await page.mouse.wheel(0, 500) // 본문을 스크롤해도 사이드바는 화면 안에 머문다
+  await page.waitForFunction(() => window.scrollY > 200) // 스크롤이 실제로 반영될 때까지 기다린다
+  const aside = await page.locator('.learn aside').boundingBox()
+  expect(aside!.y).toBeGreaterThanOrEqual(0)
+  expect(aside!.y + aside!.height).toBeLessThanOrEqual(700)
+  const path = await page.locator('.path').boundingBox()
+  const first = await page.locator('.glossary dt').first().boundingBox()
+  expect(first!.y).toBeGreaterThanOrEqual(path!.y + path!.height - 1)
+  await page.locator('.glossary dt').last().scrollIntoViewIfNeeded()
+  await expect(page.locator('.glossary dt').last()).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}/glossary-open.png` })
+})
+
+test('홈: 첫 화면은 목적과 적합한 사람을 알려 주고, ax 를 누르면 언제든 다시 나온다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /AI 챗봇을 5단계로 개선하며 배우는 실습/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '이 페이지의 목적' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '이런 분께 적합합니다' })).toBeVisible()
+  // 'ax'(홈)는 탭 묶음의 첫 버튼이다
+  await expect(page.locator('nav .tab').first()).toHaveText('ax')
+  await expect(page.locator('nav .tab').first()).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: '학습 시작하기' }).click()
+  await expect(page).toHaveURL(/#learn/)
+  await page.getByRole('button', { name: '홈으로(ax 소개)' }).click()
+  await expect(page.getByRole('heading', { name: '이 페이지의 목적' })).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}/home.png`, fullPage: true })
+})
+
+test('홈: 숫자 칩을 누르면 단계·규정 문서·질문의 내용이 팝업으로 뜬다', async ({ page }) => {
+  await page.goto('/')
+  const dialog = page.getByRole('dialog')
+  // 단계: 이름과 설명이 5개
+  await page.getByRole('button', { name: /5단계 자세히 보기/ }).click()
+  await expect(dialog.getByRole('heading', { name: '5단계' })).toBeVisible()
+  await expect(dialog.locator('.fact-list li')).toHaveCount(5)
+  await expect(dialog).toContainText('기본 LLM 사용')
+  await page.screenshot({ path: `${SHOTS}/home-popup.png` })
+  // Esc 로 닫힌다
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  // 규정 문서: 14개, 폐기 표시가 있다
+  await page.getByRole('button', { name: /규정 문서 자세히 보기/ }).click()
+  await expect(dialog.locator('.fact-list li')).toHaveCount(14)
+  await expect(dialog.locator('.tag', { hasText: '폐기' }).first()).toBeVisible()
+  // 바깥 영역을 누르면 닫힌다
+  await page.mouse.click(5, 5)
+  await expect(dialog).toHaveCount(0)
+  // 질문: 유형별 개수. 평가 탭으로 이동할 수 있다
+  await page.getByRole('button', { name: /평가 질문 자세히 보기/ }).click()
+  await expect(dialog).toContainText('규정에 없음')
+  await dialog.getByRole('button', { name: /평가 탭에서/ }).click()
+  await expect(page).toHaveURL(/#eval/)
+  await expect(dialog).toHaveCount(0)
+})
+
+test('헤더 맨 위에 GitHub 링크가 있다', async ({ page }) => {
+  await page.goto('/')
+  const link = page.getByRole('link', { name: 'GitHub 저장소 열기' })
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', /github\.com\/EthanKorean\/ax/)
+  await expect(link).toHaveAttribute('target', '_blank')
 })

@@ -14,3 +14,4 @@ eval/results/*-fake.json
 .DS_Store
 CLAUDE.local.md
 .install-stamp
+SESSIONS.local.md
