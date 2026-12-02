@@ -75,7 +75,7 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
         </div>
         <ul className="sc-guide" aria-label="가이드">
           <li>
-            <b>막힌 것</b> {scene.stuck}
+            <b>문제</b> {scene.stuck}
           </li>
           <li>
             <b>바꾼 것</b>
@@ -86,7 +86,7 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
             </ul>
           </li>
           <li>
-            <b>볼 것</b> {scene.watch}
+            <b>눈여겨볼 점</b> {scene.watch}
           </li>
         </ul>
         {!result && (
@@ -124,7 +124,7 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
                   다음 장면 →
                 </button>
               ) : (
-                <span className="muted small">마지막 장면입니다. 평가 탭에서 51개 질문 전체 결과를 볼 수 있어요.</span>
+                <span className="muted small">마지막 장면이에요. 질문 전체 결과는 평가 탭에서 볼 수 있습니다.</span>
               )}
             </div>
           </>

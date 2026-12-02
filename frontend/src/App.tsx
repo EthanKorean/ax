@@ -97,7 +97,7 @@ export function App() {
         </nav>
         <div className="brand">
           <h1 className="sr-only">ax — AI 챗봇 개선 실습</h1>
-          <span>사내 규정 질문에 AI가 답하게 만들며, 5단계로 나아지는 과정을 직접 확인해 보세요</span>
+          <span>회사 규정에 답하는 AI 챗봇을 한 단계씩 고쳐 보고, 얼마나 나아졌는지 점수로 확인해요</span>
         </div>
         <div className="top-right">
           <a className="gh-link" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="GitHub 저장소 열기">
@@ -114,8 +114,8 @@ export function App() {
       )}
       {health?.llm.mode === 'fake' && (
         <div className="banner warn" role="status">
-          지금은 <b>시연용 가짜 AI</b>로 동작 중입니다. 화면은 그대로 쓸 수 있지만, 답과 숫자는 실제 AI의 성능이
-          아닙니다. 실제 AI로 보려면 오른쪽 위 <b>모델</b> 버튼에서 API 키를 입력하세요.
+          지금은 <b>시연용 가짜 AI</b>가 답하고 있어요. 화면은 모두 써 볼 수 있지만, 답과 점수는 실제 성능이
+          아닙니다. 진짜 AI로 바꾸려면 오른쪽 위 <b>모델</b> 버튼에서 API 키를 넣어 주세요.
         </div>
       )}
 

@@ -107,15 +107,15 @@ function Delta({ col, cur, prev }: { col: Col; cur: number | null; prev: number 
 function EvalIntro({ questions }: { questions?: number }) {
   return (
     <div className="evalintro">
-      <h2>평가: 5단계를 한눈에 비교</h2>
+      <h2>평가: 단계별 점수 한눈에 보기</h2>
       <p>
-        규정집에 답이 있는 질문과 없는 질문, 합쳐서 {questions ? `${questions}개를` : '여러 개를'}{' '}
-        <b>5단계 모두에 똑같이 물어보고</b>, 각 답이 맞았는지 자동으로 채점한 결과를 모아 보여 줍니다. 단계마다 정답률과
-        할루시네이션 비율이 어떻게 달라졌는지 표로 비교합니다.
+        규정집에 답이 있는 질문과 없는 질문 {questions ? `${questions}개를` : '여러 개를'}{' '}
+        <b>5단계 모두에 똑같이 물어보고</b>, 답이 맞았는지 자동으로 채점했어요. 단계를 올릴 때마다 정답률과
+        할루시네이션 비율이 어떻게 바뀌는지 표에서 확인해 보세요.
       </p>
       <p className="muted small">
-        매번 실행하는 화면이 아닙니다. 한 번 실행하면 결과가 저장되어 계속 보이고, 모델을 바꾸거나 단계를 고쳤을 때만
-        다시 실행하면 됩니다. 채점은 질문마다 정해 둔 '꼭 들어가야 할 말'과 '들어가면 틀린 말'이 답에 있는지로 합니다.
+        매번 돌릴 필요는 없어요. 한 번 실행하면 결과가 저장되고, 모델을 바꾸거나 단계를 고쳤을 때만 다시 돌리면 됩니다.
+        채점은 질문마다 정해 둔 '꼭 들어가야 할 말'과 '들어가면 틀린 말'이 답에 있는지로 합니다.
       </p>
     </div>
   )
@@ -175,7 +175,7 @@ export function Evaluate({ health, liveEval }: { health: Health | null; liveEval
     <div className="eval">
       <EvalIntro questions={run.questions} />
       <details className="rerun">
-        <summary>다시 평가하기(모델이나 단계를 바꿨을 때만)</summary>
+        <summary>다시 평가하기 (모델이나 단계를 바꿨을 때만)</summary>
         <EvalRunner health={health} live={liveEval} onDone={load} />
       </details>
       {run.mode === 'fake' && (
@@ -195,8 +195,8 @@ export function Evaluate({ health, liveEval }: { health: Health | null; liveEval
 
       <h2>단계별 전후 비교</h2>
       <p className="muted small">
-        작은 글씨는 바로 앞 단계와의 차이입니다(초록=좋아짐, 빨강=나빠짐). 지표 이름에 마우스를 올리면 뜻이 보입니다.
-        표본이 51개라 1~2문항 차이는 우연일 수 있습니다.
+        숫자 옆 작은 글씨는 바로 앞 단계와의 차이예요(초록은 좋아짐, 빨강은 나빠짐). 지표 이름에 마우스를 올리면 뜻이
+        나옵니다. 질문이 51개뿐이라 1~2문항 차이는 우연일 수도 있어요.
       </p>
       <div className="scroll">
         <table className="metrics">
@@ -236,7 +236,7 @@ export function Evaluate({ health, liveEval }: { health: Health | null; liveEval
 
       <h2>질문 유형별 정답률</h2>
       <p className="muted small">
-        ‘규정에 없음’은 “확인되지 않는다”고 답해야 정답입니다. 각 단계가 겨냥한 유형에서 올랐는지 보세요.
+        ‘규정에 없음’은 “확인되지 않는다”고 답해야 정답이에요. 단계마다 노린 유형에서 실제로 점수가 올랐는지 보세요.
       </p>
       <div className="scroll">
         <table className="metrics cat">

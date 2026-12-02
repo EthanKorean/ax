@@ -7,7 +7,7 @@ test('학습: 레슨 경로와 이동, 직접 해 보기 → 비교 화면', asy
   await expect(page.getByRole('heading', { name: /기본 개념/ })).toBeVisible() // 첫 레슨은 기본 개념
   const steps = page.locator('.path .step')
   await expect(steps).toHaveCount(7)
-  await expect(page.locator('.sec h3').first()).toContainText('이 앱은')
+  await expect(page.locator('.sec h3').first()).toContainText('무엇을 만드나요')
   await page.getByRole('button', { name: '다음 레슨 →' }).click()
   await expect(page.getByRole('heading', { name: /그냥 물어보면/ })).toBeVisible()
   await page.getByRole('button', { name: '다음 레슨 →' }).click()
@@ -118,8 +118,11 @@ test('문서: 14개와 폐기 문서 표시, 내용 보기', async ({ page }) =>
   await page.goto('/#docs')
   await expect(page.locator('.doc')).toHaveCount(14)
   await expect(page.locator('.doc .tag')).toHaveCount(1)
-  await page.locator('.doc').first().click()
-  await expect(page.locator('.docview pre')).toContainText('근무')
+  await expect(page.locator('.doc').first()).toHaveClass(/\bon\b/) // 첫 문서는 자동으로 펼쳐진다
+  await page.locator('.doc').nth(1).click() // 직접 고르면 그 문서로 바뀐다
+  await expect(page.locator('.doc').nth(1)).toHaveClass(/\bon\b/)
+  await expect(page.locator('.doc').first()).not.toHaveClass(/\bon\b/)
+  await expect(page.locator('.docview pre')).not.toBeEmpty()
 })
 
 test('평가 결과가 없으면 무엇을 평가하는지 설명하고 실행 버튼을 보여 준다', async ({ page }) => {
@@ -390,16 +393,16 @@ test('용어 사전은 자기 영역에서 따로 스크롤되고 단계 목록�
 
 test('홈: 첫 화면은 목적과 적합한 사람을 알려 주고, ax 를 누르면 언제든 다시 나온다', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: /AI 챗봇을 5단계로 개선하며 배우는 실습/ })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '이 페이지의 목적' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '이런 분께 적합합니다' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /사내 규정 챗봇, 한 단계씩 고쳐 보며 배워요/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '무엇을 하나요?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '이런 분께 추천해요' })).toBeVisible()
   // 'ax'(홈)는 탭 묶음의 첫 버튼이다
   await expect(page.locator('nav .tab').first()).toHaveText('ax')
   await expect(page.locator('nav .tab').first()).toHaveAttribute('aria-current', 'page')
   await page.getByRole('button', { name: '학습 시작하기' }).click()
   await expect(page).toHaveURL(/#learn/)
   await page.getByRole('button', { name: '홈으로(ax 소개)' }).click()
-  await expect(page.getByRole('heading', { name: '이 페이지의 목적' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '무엇을 하나요?' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/home.png`, fullPage: true })
 })
 

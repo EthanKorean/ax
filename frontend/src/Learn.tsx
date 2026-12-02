@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { Markdown } from './Markdown'
-import { TryIt } from './TryIt'
+import { LessonView, SectionNav } from './LessonView'
 import { useGlossary } from './useGlossary'
 import { useStages } from './useStages'
 import type { Lesson } from './types'
@@ -82,21 +81,28 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
       </aside>
 
       <article>
-        <h2>{lesson.title}</h2>
-        {lesson.sections.map((s) => (
-          <section key={s.title} className={s.title === '직접 해 보기' ? 'sec try' : 'sec'}>
-            <h3>{s.title}</h3>
-            <Markdown text={s.body} terms={terms} />
-            {s.title === '직접 해 보기' && lesson.stage != null && lesson.try_questions.length > 0 && (
-              <TryIt key={lesson.id} stage={lesson.stage} questions={lesson.try_questions} onCompareAll={onTry} />
-            )}
-            {s.title === '결과 읽는 법' && (
-              <button className="link" onClick={() => onGo('eval')}>
-                평가 탭 열기 →
-              </button>
-            )}
-          </section>
-        ))}
+        <header className="lhead">
+          <span className="lbadge">{lesson.stage != null ? `단계 ${lesson.stage}` : lesson.short || '개요'}</span>
+          <h2>{lesson.title}</h2>
+          <div className="lmeta">
+            <span>⏱ {lesson.duration}</span>
+            <span>
+              {idx + 1} / {lessons.length}
+            </span>
+          </div>
+          <div
+            className="lprog"
+            role="progressbar"
+            aria-label="레슨 진행"
+            aria-valuemin={1}
+            aria-valuemax={lessons.length}
+            aria-valuenow={idx + 1}
+          >
+            <i style={{ width: `${((idx + 1) / lessons.length) * 100}%` }} />
+          </div>
+          <SectionNav lesson={lesson} />
+        </header>
+        <LessonView key={lesson.id} lesson={lesson} terms={terms} onTry={onTry} onGo={onGo} />
         <div className="pager">
           <button disabled={idx === 0} onClick={() => pick(idx - 1)}>
             ← 이전

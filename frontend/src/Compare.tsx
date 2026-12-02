@@ -69,7 +69,7 @@ export function Compare({
         }}
         className="askbox"
       >
-        <label htmlFor="q">같은 질문을 5단계 모두에 물어보고, 답을 나란히 비교합니다</label>
+        <label htmlFor="q">질문 하나를 모든 단계에 똑같이 물어보고, 답을 나란히 놓고 비교해요</label>
         <div className="row">
           <input
             id="q"
@@ -100,14 +100,14 @@ export function Compare({
         </div>
         {health?.llm.mode === 'claude' && (
           <p className="muted small">
-            실제 Claude 를 호출하므로 질문마다 비용이 듭니다(모델 {health.llm.model}). 같은 질문은 저장된 답을 바로 보여
-            줍니다.
+            실제 Claude를 부르기 때문에 질문할 때마다 비용이 들어요(모델 {health.llm.model}). 한 번 물어본 질문은 저장해
+            둔 답을 바로 보여 줍니다.
           </p>
         )}
         {health?.llm.mode === 'gemini' && (
           <p className="muted small">
-            실제 Gemini 를 호출합니다(모델 {health.llm.model}). 무료 등급은 분당·일일 요청 한도가 있어 느리거나 잠시
-            막힐 수 있습니다. 같은 질문은 저장된 답을 바로 보여 줍니다.
+            실제 Gemini를 부릅니다(모델 {health.llm.model}). 무료 등급은 분당·하루 요청 한도가 있어서 느리거나 잠깐
+            막힐 수 있어요. 한 번 물어본 질문은 저장해 둔 답을 바로 보여 줍니다.
           </p>
         )}
       </form>
@@ -129,7 +129,7 @@ export function Compare({
       )}
       {!answers && !error && (
         <p className="muted empty">
-          질문을 입력하거나 예시를 눌러 보세요. 단계가 올라갈수록 답이 어떻게 달라지는지 나란히 보입니다.
+          질문을 직접 쓰거나 위의 예시를 눌러 보세요. 단계가 올라갈수록 답이 어떻게 달라지는지 나란히 보여 드려요.
         </p>
       )}
     </div>

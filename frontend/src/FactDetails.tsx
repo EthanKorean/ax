@@ -16,7 +16,7 @@ function StagesDetail() {
   const stages = useStages()
   return (
     <>
-      <p className="muted small">단계마다 한 가지씩만 바꿉니다(4단계는 여러 장치를 묶은 예외).</p>
+      <p className="muted small">단계마다 한 가지씩만 바꿉니다. 단, 4단계는 여러 장치를 한꺼번에 넣은 예외예요.</p>
       <ol className="fact-list">
         {stages.map((s) => (
           <li key={s.id}>
@@ -43,7 +43,7 @@ function DocsDetail({ onOpenTab }: { onOpenTab: (tab: 'docs') => void }) {
   if (!docs) return <p className="muted">불러오는 중…</p>
   return (
     <>
-      <p className="muted small">AI가 참고하는 가상 회사의 규정집입니다. 폐기된 옛 규정은 일부러 섞어 두었습니다.</p>
+      <p className="muted small">AI가 참고하는 가상 회사의 규정집이에요. 폐기된 옛 규정도 일부러 섞어 두었습니다.</p>
       <ul className="fact-list">
         {docs.map((d) => (
           <li key={d.id}>
@@ -78,8 +78,8 @@ function QuestionsDetail({ onOpenTab }: { onOpenTab: (tab: 'eval') => void }) {
   return (
     <>
       <p className="muted small">
-        모든 단계에 똑같이 물어보는 평가용 질문입니다. 규정에 답이 있는 질문 {questions.length - none}개와, 규정에
-        없어서 "모른다"고 답해야 맞는 질문 {none}개로 이루어져 있습니다.
+        모든 단계에 똑같이 던지는 평가용 질문이에요. 규정에 답이 있는 질문 {questions.length - none}개와, 규정에
+        없어서 "모른다"고 답해야 맞는 질문 {none}개가 섞여 있습니다.
       </p>
       <ul className="fact-list">
         {groups.map(([category, qs]) => (

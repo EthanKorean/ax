@@ -19,16 +19,17 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
     <div className="home">
       <section className="hero">
         <p className="eyebrow">AX 실습</p>
-        <h2>AI 챗봇을 5단계로 개선하며 배우는 실습</h2>
+        <h2>사내 규정 챗봇, 한 단계씩 고쳐 보며 배워요</h2>
         <p className="lead">
-          회사 규정에 정확히 답하도록 챗봇을 단계별로 고치고, 나아진 정도를 <b>숫자로</b> 확인합니다.
+          그냥 물어보면 그럴듯하게 틀리는 AI를, 회사 규정대로 답하도록 조금씩 고쳐 봅니다. 고칠 때마다 같은 질문으로
+          채점해서 얼마나 나아졌는지 <b>숫자로</b> 확인해요.
         </p>
         <div className="hero-actions">
           <button className="primary" onClick={() => onGo('learn')}>
             학습 시작하기
           </button>
           <button className="ghost" onClick={() => onGo('scenario')}>
-            시나리오로 먼저 체험
+            이야기로 먼저 둘러보기
           </button>
         </div>
         <ul className="facts" aria-label="이 앱의 규모 (눌러서 자세히 보기)">
@@ -48,15 +49,18 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
           <span className="info-icon" aria-hidden>
             🎯
           </span>
-          <h3>이 페이지의 목적</h3>
+          <h3>무엇을 하나요?</h3>
           <ul>
             <li>
-              AI 챗봇이 회사 규정을 정확히 답하도록 <b>단계별로 개선</b>해 봅니다.
+              회사 규정을 엉뚱하게 답하던 AI 챗봇을 <b>한 단계에 한 가지씩</b> 고쳐 봅니다.
             </li>
             <li>
-              나아진 정도를 느낌이 아니라 <b>숫자</b>로 확인합니다.
+              "좀 나아진 것 같은데?"가 아니라 <b>점수</b>로 확인합니다.
             </li>
-            <li>{health?.company ? `가상 회사 ${health.company}의` : '가상 회사의'} 규정집으로 직접 체험합니다.</li>
+            <li>
+              {health?.company ? `가상 회사 ${health.company}의` : '가상 회사의'} 규정집으로 직접 질문해 볼 수
+              있어요.
+            </li>
           </ul>
         </section>
 
@@ -64,36 +68,36 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
           <span className="info-icon" aria-hidden>
             🙋
           </span>
-          <h3>이런 분께 적합합니다</h3>
+          <h3>이런 분께 추천해요</h3>
           <ul>
-            <li>AI 도입(AX)에 처음 관심이 생긴 분</li>
-            <li>ChatGPT는 써 봤지만 "회사 일에는 왜 틀리지?"가 궁금한 분</li>
-            <li>사내 문서로 답하는 챗봇(RAG)을 만들어 보려는 기획자·개발자</li>
+            <li>회사 일에 AI를 써 보고 싶은데 어디서부터 시작할지 모르는 분</li>
+            <li>ChatGPT에 회사 일을 물었다가 엉뚱한 답을 받아 본 분</li>
+            <li>사내 문서로 답하는 챗봇(RAG)을 직접 만들어 보려는 기획자·개발자</li>
             <li>AI로 "좋아졌다"를 숫자로 확인해 팀에 설명해야 하는 분</li>
           </ul>
-          <p className="muted small">코딩을 몰라도 화면만으로 따라올 수 있습니다.</p>
+          <p className="muted small">코딩을 몰라도 화면만 보며 따라올 수 있어요.</p>
         </section>
 
         <section className="info-card">
           <span className="info-icon" aria-hidden>
             🧭
           </span>
-          <h3>이런 순서로 보세요</h3>
+          <h3>이렇게 둘러보세요</h3>
           <ol>
             <li>
-              <b>학습</b>의 "기본 개념"으로 AI·RAG·할루시네이션을 먼저 익힌다
+              <b>학습</b> 탭의 "기본 개념"에서 꼭 필요한 말부터 짚고
             </li>
             <li>
-              <b>시나리오</b>나 학습의 "직접 해 보기"로 질문해 본다
+              <b>시나리오</b>나 레슨의 "직접 해 보기"에서 질문을 던져 본 다음
             </li>
             <li>
-              <b>평가</b>에서 5단계 점수를 비교한다
+              <b>평가</b> 탭에서 단계별 점수를 나란히 비교해 보세요
             </li>
           </ol>
         </section>
       </div>
 
-      <h3 className="section-title">메뉴</h3>
+      <h3 className="section-title">바로 가기</h3>
       <div className="menu-cards">
         {TABS.map((m) => (
           <button key={m.id} className="menu-card" onClick={() => onGo(m.id)}>
@@ -119,14 +123,7 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
       )}
 
       <p className="muted small home-note">
-        이 소개는 상단 메뉴의 <b>ax</b>를 누르면 언제든 다시 볼 수 있습니다.
-        {health?.llm.mode === 'fake' && (
-          <>
-            {' '}
-            지금은 시연용 가짜 AI라 답이 실제와 다릅니다. 오른쪽 위 <b>모델</b> 버튼에서 API 키를 넣으면 실제 AI로 볼 수
-            있습니다.
-          </>
-        )}
+        이 소개 화면은 왼쪽 위 <b>ax</b>를 누르면 언제든 다시 볼 수 있어요.
       </p>
     </div>
   )
