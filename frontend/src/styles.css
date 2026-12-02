@@ -1427,8 +1427,7 @@ nav {
   margin: 0;
 }
 .sec.story {
-  background: var(--accent-bg);
-  border-color: transparent;
+  border-color: var(--accent);
 }
 .duo {
   display: grid;
