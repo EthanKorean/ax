@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CompanyName } from './CompanyName'
 import { FactDetails, type Fact } from './FactDetails'
 import { Modal } from './Modal'
 import type { Health } from './types'
@@ -58,8 +59,14 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
               "좀 나아진 것 같은데?"가 아니라 <b>점수</b>로 확인합니다.
             </li>
             <li>
-              {health?.company ? `가상 회사 ${health.company}의` : '가상 회사의'} 규정집으로 직접 질문해 볼 수
-              있어요.
+              {health?.company ? (
+                <>
+                  가상 회사 <CompanyName name={health.company} />의
+                </>
+              ) : (
+                '가상 회사의'
+              )}{' '}
+              규정집으로 직접 질문해 볼 수 있어요.
             </li>
           </ul>
         </section>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { LessonView, SectionNav } from './LessonView'
+import { termLabel } from './Markdown'
 import { useGlossary } from './useGlossary'
 import { useStages } from './useStages'
 import type { Lesson } from './types'
@@ -70,7 +71,7 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
             <dl>
               {terms.map((t) => (
                 <div key={t.term}>
-                  <dt>{t.term}</dt>
+                  <dt>{termLabel(t)}</dt>
                   <dd>{t.definition}</dd>
                 </div>
               ))}

@@ -73,6 +73,7 @@ export type AskAnswer = AnswerOk | AnswerErr
 export interface GlossaryTerm {
   term: string // 사전에 보이는 이름
   words: string[] // 본문에서 찾을 말
+  full?: string // 약자의 원문(예: Large Language Model)
   definition: string
 }
 

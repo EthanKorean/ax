@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { AnswerBubble } from './AnswerBubble'
+import { useCompany, withCompany } from './CompanyName'
 import { useStages } from './useStages'
 import type { Scenario, SceneResult } from './types'
 
 export function Scenarios({ onCompare }: { onCompare: (question: string) => void }) {
   const [scenario, setScenario] = useState<Scenario | null>(null)
   const stages = useStages()
+  const company = useCompany()
   const [idx, setIdx] = useState(0)
   const [results, setResults] = useState<Record<string, SceneResult>>({})
   const [busy, setBusy] = useState(false)
@@ -46,7 +48,7 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
       <h2>{scenario.title}</h2>
       <ul className="sc-intro">
         {scenario.intro.map((t, i) => (
-          <li key={`${i}-${t}`}>{t}</li>
+          <li key={`${i}-${t}`}>{withCompany(t, company, (p) => p)}</li>
         ))}
       </ul>
 

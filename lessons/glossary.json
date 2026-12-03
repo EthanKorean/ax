@@ -1,5 +1,13 @@
 [
   {
+    "term": "LLM",
+    "full": "Large Language Model, 대형 언어 모델",
+    "words": [
+      "LLM"
+    ],
+    "definition": "아주 많은 글로 학습해서 글을 이해하고 답을 써 주는 AI. ChatGPT, Claude, Gemini 가 여기에 속한다."
+  },
+  {
     "term": "할루시네이션",
     "words": [
       "할루시네이션"
@@ -25,7 +33,8 @@
     "words": [
       "RAG"
     ],
-    "definition": "질문이 올 때마다 관련 문서를 찾아 AI에게 함께 보여 주고 답하게 하는 방법. 'AI가 문서를 보면서 답한다'고 생각하면 된다."
+    "definition": "질문이 올 때마다 관련 문서를 찾아 AI에게 함께 보여 주고 답하게 하는 방법. 'AI가 문서를 보면서 답한다'고 생각하면 된다.",
+    "full": "Retrieval-Augmented Generation, 검색 증강 생성"
   },
   {
     "term": "청킹",
@@ -48,7 +57,7 @@
       "키워드 검색",
       "BM25"
     ],
-    "definition": "질문과 같은 단어가 많이 들어 있는 조각을 찾는 방법. BM25는 그 점수를 계산하는 대표적인 공식이다."
+    "definition": "질문과 같은 단어가 많이 들어 있는 조각을 찾는 방법. BM25(Best Matching 25)는 그 점수를 계산하는 대표적인 공식이다."
   },
   {
     "term": "임베딩",
@@ -92,7 +101,8 @@
     "words": [
       "MRR"
     ],
-    "definition": "정답 근거가 검색 결과에서 평균적으로 얼마나 앞에 나오는지를 나타내는 값. 1에 가까울수록 좋다."
+    "definition": "정답 근거가 검색 결과에서 평균적으로 얼마나 앞에 나오는지를 나타내는 값. 1에 가까울수록 좋다.",
+    "full": "Mean Reciprocal Rank, 평균 역순위"
   },
   {
     "term": "출처 번호",

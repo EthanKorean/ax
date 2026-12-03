@@ -910,23 +910,46 @@ table.metrics {
   text-underline-offset: 3px;
   outline-offset: 2px;
 }
-.term:hover::after,
-.term:focus::after {
-  content: attr(data-def);
+.term-tip {
+  display: none;
   position: absolute;
   left: 0;
   top: calc(100% + 6px);
   z-index: 20;
   width: max-content;
-  max-width: min(280px, 70vw);
+  max-width: min(300px, 70vw);
   background: var(--text);
   color: var(--bg);
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 8px;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.term:hover .term-tip,
+.term:focus .term-tip {
+  display: block;
+}
+.term-name {
+  display: block;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
+  font-size: 15px;
+  font-weight: 700;
+}
+.term-full {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.term-def {
+  display: block;
 }
 .glossary {
   margin: 12px 0;
@@ -1679,4 +1702,25 @@ nav {
 .stagecards .cardgrid {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
+}
+
+/* 가상 회사 이름 배지(CompanyName) */
+.company {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 1px;
+  padding: 0 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.company span {
+  font-size: 0.85em;
 }

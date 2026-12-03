@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { CompanyName } from './CompanyName'
 import type { DocFull, DocInfo } from './types'
 
 export function Docs({ company }: { company?: string }) {
@@ -40,8 +41,8 @@ export function Docs({ company }: { company?: string }) {
   return (
     <div className="docs">
       <p className="muted">
-        AI가 참고하는 가상 회사 ‘{company ?? '…'}’의 규정집이에요(문서 {docs.length}개). 폐기된 2024년판 옛 규정도
-        일부러 섞어 두었습니다. AI가 옛 규정에 속아 넘어가는지 보려는 거예요.
+        AI가 참고하는 가상 회사 {company ? <CompanyName name={company} /> : '…'}의 규정집이에요(문서 {docs.length}개).
+        폐기된 2024년판 옛 규정도 일부러 섞어 두었습니다. AI가 옛 규정에 속아 넘어가는지 보려는 거예요.
       </p>
       <div className="doclist">
         <ul>
