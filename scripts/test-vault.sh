@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# scripts/lib/vault.sh 와 scripts/vault.sh 시험. 임시 폴더에서만 동작하며 실제 .secrets.enc/DEK 는 건드리지 않는다.
+# 보관함 시험. 임시 폴더에서만 동작한다.
 #   ./scripts/test-vault.sh            기본 bash 로 실행
 #   /bin/bash ./scripts/test-vault.sh  macOS 기본 bash 3.2 로 실행(호환 확인)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-# 시험 묶음을 서브셸로 돌리므로 카운터는 파일에 기록한다.
+# 서브셸이라 카운터는 파일에 기록
 : > "$T/pass"; : > "$T/fail"
 ok()   { echo . >> "$T/pass"; printf '  \033[32m✓\033[0m %s\n' "$1"; }
 bad()  { echo . >> "$T/fail"; printf '  \033[31m✗\033[0m %s\n' "$1"; }
@@ -18,7 +18,7 @@ checkfail() { # 설명 명령... : 명령이 0 이 아니면 통과
   local d="$1"; shift
   if "$@" >/dev/null 2>&1; then bad "$d"; else ok "$d"; fi
 }
-perm() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; } # GNU 의 stat -f 는 파일시스템 정보라 -c 를 먼저 시도한다
+perm() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; } # GNU 먼저, 다음 BSD
 
 # 각 시험은 서브셸 + 새 임시 위치에서 돌린다.
 new_env() { local d; d="$(mktemp -d "$T/env.XXXXXX")"; export AX_VAULT_FILE="$d/.secrets.enc" AX_DEK_FILE="$d/cfg/ax/dek.key"; }
@@ -133,7 +133,7 @@ echo "[init.sh 연동 함수]"
   [ "$ADMIN_PASSWORD" = already-set-by-user ] && ok "이미 지정한 환경변수는 덮어쓰지 않는다" || bad "환경변수 우선순위"
   vault_available && ok "vault_available: 풀리면 참" || bad "vault_available"
   [ "$VAULT_LOADED_KEYS" = DB_PASSWORD ] && ok "올린 키 이름을 VAULT_LOADED_KEYS 에 둔다(이미 환경에 있는 ADMIN_PASSWORD 는 제외)" || bad "VAULT_LOADED_KEYS: '$VAULT_LOADED_KEYS'"
-  # 검증 함수: 규칙에 안 맞게 저장돼 있던 값(예전 버전/직접 저장)은 올리지 않고 이름만 알린다
+  # 규칙에 안 맞는 값은 올리지 않고 이름만 알린다
   source "$ROOT/scripts/lib/secrets.sh"
   vault_set ADMIN_PASSWORD 'has space 1234' >/dev/null 2>&1
   vault_set DB_ROOT_PASSWORD rootpass-1234 >/dev/null 2>&1

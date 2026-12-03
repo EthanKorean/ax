@@ -1,9 +1,9 @@
 import type { AnswerErr, AnswerOk, Outcome, StageInfo } from './types'
 
-/** 정답 판정이 없을 수 있는 답(평가 질문과 다른 문장이면 verdict 가 없다). */
+/** 평가 질문이 아니면 verdict 가 없다. */
 export type JudgedAnswer = (AnswerOk & { verdict?: Outcome }) | AnswerErr
 
-/** 정답 여부를 한눈에 보이는 말로. 정답이 없는 질문(규정에 없음)은 '모른다'가 정답이다. */
+/** 정답 여부를 말로. 규정에 없는 질문은 '모른다'가 정답. */
 function verdictLabel(verdict: Outcome, answerable: boolean): { text: string; tone: 'good' | 'bad' | 'warn' } {
   if (!answerable) {
     return verdict === 'abstained'

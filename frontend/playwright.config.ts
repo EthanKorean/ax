@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// 시험 전용 포트(실행 중인 앱 7100/7101 과 겹치지 않는다). 백엔드는 가짜 LLM 이라 비용이 들지 않는다.
+// 시험 전용 포트, 가짜 LLM(무료)
 const FRONT = 7110
 const BACK = 7111
 

@@ -1,16 +1,16 @@
-// 백엔드 API 응답의 모양. 필드 이름은 백엔드(JSON)와 같아야 하므로 snake_case 를 그대로 쓴다.
+// 백엔드 API 응답 모양(필드는 JSON 그대로 snake_case)
 
-/** 어떤 LLM 으로 돌고 있는가. fake 는 키 없이 화면만 보는 시연용이다. */
+/** 사용 중인 LLM. fake 는 시연용. */
 export type LlmMode = 'claude' | 'gemini' | 'fake'
 
-/** 질문 하나를 채점한 결과. error 는 호출 실패라 정답률 계산에서 뺀다. */
+/** 채점 결과. error 는 정답률에서 뺀다. */
 export type Outcome = 'correct' | 'abstained' | 'wrong' | 'hallucinated' | 'error'
 
 // ---------------------------------------------------------------- 상태·단계
 
 export interface Health {
   status: string
-  company: string // 가상 회사 이름(서버의 COMPANY 한 곳에서 정한다)
+  company: string // 서버 COMPANY
   llm: {
     mode: LlmMode
     model: string
@@ -48,9 +48,9 @@ export interface AnswerOk {
   question: string
   answer: string
   sources: Source[]
-  queries: string[] // 검색에 쓴 질의(3단계부터 확장된 질의가 들어간다)
+  queries: string[] // 검색 질의(3단계부터 확장 포함)
   abstained: boolean // "규정집에서 확인되지 않습니다"라고 답했는가
-  gated: boolean // 검색 점수가 낮아 모델을 부르지 않고 거른 경우
+  gated: boolean // 점수가 낮아 모델 없이 거름
   refused: boolean // 모델의 안전 장치가 거절한 경우
   llm_calls: number
   input_tokens: number
@@ -69,7 +69,7 @@ export interface AnswerErr {
 
 export type AskAnswer = AnswerOk | AnswerErr
 
-/** 레슨 본문에서 풀어 주는 용어. words 중 하나가 본문에 나오면 설명을 보여 준다. */
+/** 레슨 용어. words 가 본문에 나오면 설명. */
 export interface GlossaryTerm {
   term: string // 사전에 보이는 이름
   words: string[] // 본문에서 찾을 말
@@ -98,7 +98,7 @@ export interface Scenario {
   scenes: Scene[]
 }
 
-/** 장면 하나에 한 단계가 답한 결과. verdict 는 평가 질문의 정답·함정 문구로 자동 판정한다. */
+/** 장면 하나의 단계별 답. verdict 는 자동 판정. */
 export type SceneAnswer = (AnswerOk & { verdict: Outcome }) | AnswerErr
 
 export interface SceneResult {
@@ -107,14 +107,14 @@ export interface SceneResult {
   answers: SceneAnswer[]
 }
 
-/** 화면에서 시작한 평가 작업의 상태(서버가 웹소켓으로도 밀어 준다). */
+/** 화면에서 시작한 평가 작업 상태. */
 export interface EvalStatus {
   state: 'idle' | 'running' | 'done' | 'error' | 'cancelled'
   done: number
   total: number
   message: string
-  mode: 'claude' | 'gemini' | 'fake' | null // 이 작업을 돌린 종류. 끝나면 이 종류의 결과를 불러온다
-  started_at?: number | null // 작업을 시작한 시각. 이전 작업의 상태와 구분하는 데 쓴다
+  mode: 'claude' | 'gemini' | 'fake' | null // 끝나면 이 종류의 결과를 불러온다
+  started_at?: number | null // 이전 작업과 구분용
 }
 
 // ---------------------------------------------------------------- LLM 설정
@@ -125,7 +125,7 @@ export interface LlmProvider {
   note: string
   models: string[]
   needs_key: boolean
-  has_key: boolean // 키가 서버에 있는지만 알려 준다(값은 받지 않는다)
+  has_key: boolean // 값은 받지 않는다
   key_url: string | null
 }
 
@@ -155,8 +155,8 @@ export interface Question {
   id: string
   category: string
   question: string
-  answerable: boolean // false 면 규정집에 답이 없는 질문(모른다고 해야 정답)
-  must: string[][] // 정답에 들어 있어야 할 문구(안쪽 배열은 같은 뜻의 대체 표현)
+  answerable: boolean // false: 규정에 없음(모른다가 정답)
+  must: string[][] // 정답 문구(안쪽은 대체 표현)
   traps: string[] // 들어 있으면 틀린 문구
   gold_docs: string[] // 근거 문서
   computed: boolean // 계산이 필요한 질문인가

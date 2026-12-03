@@ -4,7 +4,7 @@ import { TryIt } from './TryIt'
 import { useStages } from './useStages'
 import type { GlossaryTerm, Lesson, Section } from './types'
 
-/** 섹션 본문을 '목록 앞의 글', '목록 항목', '목록 뒤의 글'로 나눈다(마크다운 렌더러는 글만 그린다). */
+/** 섹션 본문을 목록 앞 글·목록 항목·목록 뒤 글로 나눈다. */
 function split(body: string) {
   const lead: string[] = []
   const tail: string[] = []
@@ -14,18 +14,18 @@ function split(body: string) {
   for (const line of body.split('\n')) {
     const m = /^(\s*)(?:(-)|(\d+\.))\s+(.*)$/.exec(line)
     if (tail.some((t) => t.trim())) {
-      // 목록 뒤에 글이 나오면 그 뒤는 (다시 목록이 나와도) 순서를 지키도록 그대로 뒤의 글로 둔다
+      // 목록 뒤 글이 나오면 이후는 모두 뒤 글(순서 유지)
       tail.push(line)
     } else if (m && m[1] && items.length) {
-      // 들여 쓴 하위 목록은 따로 항목으로 세지 않고 바로 위 항목에 붙인다(Markdown 이 그 안에서 목록으로 그린다)
+      // 하위 목록은 위 항목에 붙인다
       items[items.length - 1] += `\n${line}`
     } else if (m) {
       if (m[3] && !items.length) start = parseInt(m[3], 10)
       if (m[3]) numbered++
       items.push(m[4])
-    } else (items.length ? tail : lead).push(line.trim()) // 빈 줄도 남겨 문단 구분을 지킨다
+    } else (items.length ? tail : lead).push(line.trim()) // 빈 줄은 문단 구분
   }
-  // 번호 목록과 점 목록이 섞이면 번호 타임라인으로 그리지 않는다(점 항목에 번호가 붙지 않게)
+  // 번호·점 목록이 섞이면 타임라인으로 그리지 않는다
   const ordered = items.length > 0 && numbered === items.length
   return { lead: lead.join('\n').trim(), items, ordered, start, tail: tail.join('\n').trim() }
 }
@@ -60,7 +60,7 @@ function Head({ s, extra }: { s: Section; extra?: string }) {
         {iconOf(s.title)}
       </span>
       {s.title}
-      {/* 개수는 눈으로만 보는 표시라 제목 이름(화면 낭독기)에 섞이지 않게 숨긴다 */}
+      {/* 개수는 화면 낭독기에서 숨긴다 */}
       {extra && (
         <em className="count" aria-hidden="true">
           {extra}
@@ -85,7 +85,7 @@ const Item = ({ t, terms, skip }: { t: string; terms: GlossaryTerm[]; skip?: Set
 )
 
 function Callout({ s, terms, cls }: P & { cls: string }) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   return (
     <Sec s={s} cls={`callout ${cls}`}>
       <Markdown text={s.body} terms={terms} skip={skip(s.body)} />
@@ -94,7 +94,7 @@ function Callout({ s, terms, cls }: P & { cls: string }) {
 }
 
 function Cards({ s, terms, cls, mark }: P & { cls: string; mark: (i: number) => string }) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const { lead, items, tail } = split(s.body)
   return (
     <Sec s={s} cls={cls}>
@@ -112,9 +112,9 @@ function Cards({ s, terms, cls, mark }: P & { cls: string; mark: (i: number) => 
   )
 }
 
-/** 단계 이름·설명은 서버의 STAGES 가 유일한 출처라 레슨 글에 다시 적지 않고 여기서 읽어 카드로 그린다. */
+/** 단계 카드. 이름·설명은 서버 STAGES 에서 읽는다. */
 function StageOverview({ s, terms }: P) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const stages = useStages()
   return (
     <Sec s={s} cls="stagecards">
@@ -135,7 +135,7 @@ function StageOverview({ s, terms }: P) {
 }
 
 function Steps({ s, terms }: P) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const { lead, items, start, tail } = split(s.body)
   return (
     <Sec s={s} cls="steps">
@@ -156,7 +156,7 @@ function Steps({ s, terms }: P) {
 }
 
 function Checklist({ s, terms, lessonId, onGo }: P & { lessonId: string; onGo: () => void }) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const { lead, items, tail } = split(s.body)
   const [done, setDone] = useState<Set<number>>(new Set())
   const flip = (i: number) =>
@@ -173,7 +173,7 @@ function Checklist({ s, terms, lessonId, onGo }: P & { lessonId: string; onGo: (
           <li key={`${lessonId}-${i}`} className={done.has(i) ? 'on' : ''}>
             <label>
               <input type="checkbox" checked={done.has(i)} onChange={() => flip(i)} />
-              {/* 용어 풀이(점선 밑줄)를 누르거나 글을 드래그해 고를 때는 체크가 바뀌지 않게 한다 */}
+              {/* 용어 클릭·글 선택 때는 체크가 안 바뀌게 */}
               <div
                 onClick={(e) => {
                   if ((e.target as Element).closest('.term') || window.getSelection()?.toString()) e.preventDefault()
@@ -193,16 +193,16 @@ function Checklist({ s, terms, lessonId, onGo }: P & { lessonId: string; onGo: (
   )
 }
 
-/** "문제: …" 처럼 앞에 짧은 이름이 붙은 항목이면 이름표 카드로, 아니면 보통 목록으로 그린다. */
+/** "문제: …" 형식이면 이름표 카드, 아니면 보통 목록. */
 function Briefing({ s, terms }: P) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const { lead, items, tail } = split(s.body)
   // '문제: …', '**문제**: …', '**문제:** …' 를 모두 이름표로 읽는다
   const parsed = items.map((t) => {
     const m = /^(?:\*\*([^:*]{1,8})(?::\*\*|\*\*\s*:)|([^:*]{1,8}):)\s*(.*)$/s.exec(t)
     return m && { tag: m[1] ?? m[2], text: m[3] }
   })
-  // 목록이 없거나 목록 밖 글이 있으면 내용을 버리지 않도록 보통 글로 그린다
+  // 목록 밖 글이 있으면 보통 글로(내용 유실 방지)
   if (!items.length || lead || tail || !parsed.every(Boolean)) return <Callout s={s} terms={terms} cls="plain" />
   return (
     <Sec s={s} cls="briefing">
@@ -219,7 +219,7 @@ function Briefing({ s, terms }: P) {
 }
 
 function Accordion({ s, terms }: P) {
-  const skip = termSkipper(terms) // 섹션 전체에서 같은 용어는 처음 한 번만 밑줄
+  const skip = termSkipper(terms)
   const { lead, items, ordered, tail } = split(s.body)
   const List = ordered ? 'ol' : 'ul'
   return (
@@ -317,7 +317,7 @@ export function SectionNav({ lesson }: { lesson: Lesson }) {
           className="chip"
           onClick={() => {
             const el = document.getElementById(`sec-${s.title}`)
-            if (el instanceof HTMLDetailsElement) el.open = true // 접힌 섹션은 펼친 뒤 이동한다
+            if (el instanceof HTMLDetailsElement) el.open = true // 접혀 있으면 펼친다
             el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
           }}
         >

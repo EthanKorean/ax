@@ -7,7 +7,7 @@ export class ApiError extends Error {
   }
 }
 
-/** 서버가 꺼져 있으면 프록시가 'Internal Server Error' 같은 글자를 돌려준다. 그대로 보여 주지 않고 알아볼 수 있는 말로 바꾼다. */
+/** 서버가 꺼졌을 때의 프록시 오류를 알아볼 말로 바꾼다. */
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   let res: Response
   try {

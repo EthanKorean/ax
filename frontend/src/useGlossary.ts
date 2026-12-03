@@ -4,7 +4,7 @@ import type { GlossaryTerm } from './types'
 
 let cached: Promise<GlossaryTerm[]> | null = null
 
-/** 용어 사전은 서버(lessons/glossary.json) 한 곳에서 받아 온다. */
+/** 용어 사전(서버의 lessons/glossary.json). */
 export function useGlossary(): GlossaryTerm[] {
   const [terms, setTerms] = useState<GlossaryTerm[]>([])
   useEffect(() => {

@@ -8,7 +8,7 @@ export function Docs({ company }: { company?: string }) {
   const [open, setOpen] = useState<DocFull | null>(null)
   const [openErr, setOpenErr] = useState<string | null>(null)
 
-  // 마지막으로 요청한 문서의 결과만 반영한다(자동으로 연 첫 문서나 먼저 누른 문서의 늦은 응답이 나중 선택을 덮지 않게)
+  // 마지막 요청만 반영(늦은 응답이 덮지 않게)
   const seq = useRef(0)
   const show = (id: string) => {
     const n = ++seq.current
@@ -20,7 +20,7 @@ export function Docs({ company }: { company?: string }) {
       })
       .catch((e: Error) => {
         if (n !== seq.current) return
-        setOpen(null) // 앞 문서가 선택된 채 남아 오류가 그 문서의 것처럼 보이지 않게
+        setOpen(null)
         setOpenErr(e.message)
       })
   }
@@ -29,7 +29,7 @@ export function Docs({ company }: { company?: string }) {
     api<DocInfo[]>('/api/docs')
       .then((ds) => {
         setDocs(ds)
-        if (ds.length) void show(ds[0].id) // 빈 오른쪽 화면 대신 첫 문서를 바로 펼쳐 둔다
+        if (ds.length) void show(ds[0].id) // 첫 문서를 펼쳐 둔다
       })
       .catch((e: Error) => setErr(e.message))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만 불러온다

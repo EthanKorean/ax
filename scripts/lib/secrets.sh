@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# ANTHROPIC_API_KEY 검증 규칙. vault.sh, init.sh 가 source 한다. macOS 기본 bash 3.2 호환.
-# API 키는 영문/숫자/-/_ 로 이뤄지고 길이는 100자 안팎이다. 쉘에 그대로 전개되므로 공백·따옴표·$·백틱 등은 거부한다.
+# API 키 검증 규칙(bash 3.2 호환). 영문/숫자/-/_ 만 허용(쉘 특수문자 거부).
 
 SECRET_MIN=8
 

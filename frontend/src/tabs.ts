@@ -1,4 +1,4 @@
-/** 탭 정의는 여기 한 곳에서만 한다. 상단 메뉴(App)와 홈의 메뉴 카드(Home)가 이것을 읽어 쓴다. */
+/** 탭 정의는 여기서만(App·Home 이 읽는다). */
 export const TABS = [
   { id: 'learn', label: '학습', icon: '📘', what: '개념부터 단계별로 차근차근. 처음이라면 여기부터' },
   { id: 'scenario', label: '시나리오', icon: '🎬', what: '신입 직원의 첫 주를 따라가며 체험해요' },
@@ -8,5 +8,5 @@ export const TABS = [
 ] as const
 
 export type Tab = (typeof TABS)[number]['id']
-/** 홈은 탭 목록(TABS)에는 없고, 상단 메뉴 첫 버튼 'ax' 를 누르면 나오는 페이지다. */
+/** 홈은 TABS 밖, 첫 버튼 'ax' 로 연다. */
 export type Page = Tab | 'home'

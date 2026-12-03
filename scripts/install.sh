@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 실행에 필요한 환경을 만든다: 파이썬 가상환경과 패키지, 프론트엔드 패키지, .env. API 키는 묻지 않는다.
+# 가상환경·패키지·.env 를 만든다(키는 묻지 않음)
 #
-#   ./install.sh           설치(이미 돼 있으면 빠르게 지나간다)
-#   ./install.sh --check   설치가 필요한지만 알려 준다(설치하지 않음. 필요하면 종료 코드 1)
+#   ./install.sh           설치
+#   ./install.sh --check   설치가 필요하면 종료 코드 1
 #
-# run.sh 가 시작할 때 설치가 안 돼 있거나 패키지 목록이 바뀌었으면 이 스크립트를 알아서 실행한다.
+# run.sh 가 필요할 때 알아서 실행한다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
@@ -32,5 +32,5 @@ info "2/3 프론트엔드 패키지"
 info "3/3 .env (포트·모델 같은 비밀이 아닌 설정)"
 if [ -f .env ]; then info ".env 가 이미 있어 그대로 둡니다."; else cp .env.example .env; info ".env 를 만들었습니다."; fi
 
-deps_fingerprint > .install-stamp  # 여기까지 성공했을 때만 기록한다(실패하면 다음 run 에서 다시 설치)
+deps_fingerprint > .install-stamp  # 성공했을 때만 기록
 info "설치를 마쳤습니다. 다음: ./run.sh  →  http://localhost:${AX_FRONTEND_PORT:-7100}"

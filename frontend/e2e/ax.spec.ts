@@ -314,7 +314,7 @@ test('시나리오: 장면을 고르고 물어보면 단계별 답에 정답 판
   await page.screenshot({ path: `${SHOTS}/scenario-dark-mobile.png`, fullPage: true })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.setViewportSize({ width: 1280, height: 800 })
-  // 다음 장면: 아직 안 물어봤으니 다시 질문 버튼이 보이고, 앞 장면은 ✓ 로 표시된다
+  // 다음 장면: 질문 버튼이 보이고 앞 장면은 ✓
   await page.getByRole('button', { name: '다음 장면 →' }).click()
   await expect(page.getByRole('button', { name: /챗봇에게 물어보기/ })).toBeVisible()
   await expect(page.locator('.sc-steps .chip').first()).toContainText('✓')
@@ -377,9 +377,9 @@ test('용어 사전은 자기 영역에서 따로 스크롤되고 단계 목록�
     (el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto',
   )
   expect(scrollable).toBe(true) // 용어가 많아도 사전 영역 안에서만 스크롤된다
-  await page.mouse.move(800, 400) // 본문 위에서 스크롤한다(사전 위에서 돌리면 사전만 스크롤된다)
+  await page.mouse.move(800, 400) // 사전이 아닌 본문 위에서
   await page.mouse.wheel(0, 500) // 본문을 스크롤해도 사이드바는 화면 안에 머문다
-  await page.waitForFunction(() => window.scrollY > 200) // 스크롤이 실제로 반영될 때까지 기다린다
+  await page.waitForFunction(() => window.scrollY > 200)
   const aside = await page.locator('.learn aside').boundingBox()
   expect(aside!.y).toBeGreaterThanOrEqual(0)
   expect(aside!.y + aside!.height).toBeLessThanOrEqual(700)

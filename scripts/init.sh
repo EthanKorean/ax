@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 설치(install.sh)에 더해 (선택) Anthropic API 키를 터미널에서 보관한다. 키는 화면의 '모델' 버튼으로도 넣을 수 있다.
+# 설치 + (선택) Anthropic API 키 보관. 화면의 '모델' 버튼으로도 넣을 수 있다.
 #
-#   ./scripts/init.sh           설치하고, 보관된 API 키가 없으면 물어본다(건너뛰면 가짜 LLM 으로 동작)
-#   ./scripts/init.sh --ask     보관된 API 키가 있어도 새로 입력받는다
+#   ./scripts/init.sh           설치하고, 키가 없으면 묻는다
+#   ./scripts/init.sh --ask     키를 새로 입력받는다
 #   ./scripts/init.sh --no-key  API 키를 묻지 않는다(설치만)
 #
-# API 키는 임의로 만들지 않고 사용자가 직접 입력한 값만 쓴다(숨김 입력). 입력값은 DEK 로 암호화해 .secrets.enc 에 보관한다.
+# 키는 사용자가 직접 입력한 값만 쓰고(숨김 입력), 암호화해 보관한다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
@@ -20,7 +20,7 @@ for a in "$@"; do
   case "$a" in
     --ask) ask=1 ;;
     --no-key) nokey=1 ;;
-    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "알 수 없는 옵션: $a" ;;
   esac
 done
@@ -37,9 +37,9 @@ elif [ "$have" = 1 ] && [ "$ask" = 0 ]; then
 elif [ ! -t 0 ]; then
   info "대화형 터미널이 아니라 키를 묻지 않습니다. 나중에 ./scripts/init.sh --ask 를 직접 실행하세요(키는 환경변수로 넘기지 않는 것을 권합니다)."
 else
-  if [ -f "$VAULT_FILE" ] && ! vault_available; then  # DEK 를 잃었거나 다르면 vault_set 이 기존 암호문을 못 읽어 새 키를 영영 저장할 수 없다
+  if [ -f "$VAULT_FILE" ] && ! vault_available; then  # DEK 를 잃으면 새 키도 저장할 수 없어서
     moved="$VAULT_FILE.unreadable"
-    [ ! -e "$moved" ] || moved="$moved.$(date +%Y%m%d-%H%M%S)"  # 먼저 옮겨 둔 암호문(복구 가능성)을 덮어쓰지 않는다
+    [ ! -e "$moved" ] || moved="$moved.$(date +%Y%m%d-%H%M%S)"  # 이전 백업을 덮어쓰지 않게
     mv -f "$VAULT_FILE" "$moved"
     info "기존 암호문을 풀 수 없어 ${moved} 로 옮겼습니다(DEK 를 복구하면 되살릴 수 있습니다). 새로 입력합니다."
   fi

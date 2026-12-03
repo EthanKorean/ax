@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { Health, LlmOptions } from './types'
 
-/** 헤더의 'LLM' 버튼과 설정 패널. 제공자·모델을 고르고 API 키를 넣는다. 키는 서버 메모리에만 보관된다. */
+/** 헤더의 모델 버튼과 설정 패널. 키는 서버 메모리에만 둔다. */
 export function LlmSettings({ health, onChanged }: { health: Health | null; onChanged: () => void }) {
   const [open, setOpen] = useState(false)
   const [options, setOptions] = useState<LlmOptions | null>(null)
@@ -48,7 +48,7 @@ export function LlmSettings({ health, onChanged }: { health: Health | null; onCh
       setApiKey('') // 화면에 남겨 두지 않는다
       onChanged()
       if (wantedSave && !res.saved) {
-        // 적용은 됐지만 보관함 저장이 실패했다. 조용히 닫으면 서버를 다시 켠 뒤에야 알게 된다
+        // 적용됐지만 보관함 저장 실패를 알린다
         setError('적용했지만 암호화 저장에는 실패했습니다. 서버를 다시 켜면 키를 다시 입력해야 합니다.')
         return
       }

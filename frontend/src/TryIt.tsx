@@ -8,7 +8,7 @@ interface Asked {
   answers: JudgedAnswer[]
 }
 
-/** 레슨 안에서 바로 물어보는 칸. 이 레슨의 단계와 바로 앞 단계 두 개만 나란히 보여 준다(처음부터 5단계를 다 보면 헷갈린다). */
+/** 레슨 안 질문 칸. 이 단계와 앞 단계만 나란히 보인다. */
 export function TryIt({
   stage,
   questions,
@@ -28,7 +28,7 @@ export function TryIt({
   const ask = async (q: string) => {
     setAsked(q)
     setError(null)
-    if (results[`${stage}|${q}`]) return // 이미 물어본 질문은 다시 부르지 않는다
+    if (results[`${stage}|${q}`]) return
     setBusy(true)
     try {
       const r = await api<Asked & { question: string }>('/api/ask', { question: q, stages: shown })

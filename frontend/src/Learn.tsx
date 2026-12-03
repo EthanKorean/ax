@@ -10,7 +10,7 @@ export function Learn({ onTry, onGo }: { onTry: (q: string) => void; onGo: (t: '
   const terms = useGlossary()
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  // 레슨이 늘거나 순서가 바뀌어도 같은 레슨을 열도록 번호가 아니라 레슨 이름(id)을 기억한다
+  // 순서가 바뀌어도 되게 id 로 기억
   const [curId, setCurId] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem('ax-lesson-id')

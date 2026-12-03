@@ -196,7 +196,7 @@ summary:focus-visible {
   margin: 0;
   padding: 0;
 }
-/* 사이드바 전체(단계 목록 + 용어 사전)를 하나로 고정한다. 길어지면 사이드바 안에서만 스크롤된다 */
+/* 사이드바 고정, 안에서만 스크롤 */
 .learn aside {
   position: sticky;
   top: 12px;
@@ -1634,7 +1634,7 @@ nav {
   }
 }
 
-/* 'ax' 는 탭 묶음의 첫 버튼(홈). 제목(h1)은 화면에서는 숨기고 스크린 리더에만 읽힌다 */
+/* 'ax' = 홈 버튼. h1 은 스크린 리더 전용 */
 .tab.home-tab {
   font-weight: 800;
   letter-spacing: -0.5px;
@@ -1652,7 +1652,7 @@ nav {
   border: 0;
 }
 
-/* 헤더: 버튼(탭 묶음)은 왼쪽, 안내 문구는 가운데, GitHub·모델은 오른쪽 */
+/* 헤더: 탭 왼쪽, 안내 가운데, GitHub·모델 오른쪽 */
 .brand {
   justify-content: center;
   text-align: center;

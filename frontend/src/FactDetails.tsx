@@ -5,7 +5,7 @@ import { useStages } from './useStages'
 
 export type Fact = 'stages' | 'docs' | 'questions'
 
-/** 홈의 숫자 칩(5단계·규정 문서·질문)을 눌렀을 때 팝업에 보여 줄 내용. 모두 서버 데이터를 그대로 읽는다. */
+/** 홈 숫자 칩의 팝업 내용(서버 데이터). */
 export function FactDetails({ fact, onOpenTab }: { fact: Fact; onOpenTab: (tab: 'docs' | 'eval') => void }) {
   if (fact === 'stages') return <StagesDetail />
   if (fact === 'docs') return <DocsDetail onOpenTab={onOpenTab} />

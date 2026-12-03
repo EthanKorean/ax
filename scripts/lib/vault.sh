@@ -1,29 +1,25 @@
 #!/usr/bin/env bash
-# 입력한 비밀번호를 DEK(데이터 암호화 키)로 암호화해 보관하는 모듈. init.sh, vault.sh, run.sh, eval.sh 가 source 한다.
-#
-#  - 암호문: 프로젝트 폴더의 .secrets.enc (git 제외). 폴더를 통째로 공유하거나 올려도 암호문만 나간다.
-#  - DEK   : 저장소 밖 ~/.config/ax/dek.key (권한 600). 처음 쓸 때 openssl 로 랜덤 생성한다.
-#  - 알고리즘: AES-256-CBC + PBKDF2(200000회, salt). 평문 첫 줄의 매직 문자열로 복호화 성공 여부(키가 맞는지)를 확인한다.
-#  - 평문 형식: KEY=VALUE 한 줄씩. 키 이름은 DB_PASSWORD 처럼 대문자/숫자/_ 만.
-#
-# 한계(감수한 것): DEK 를 읽을 수 있는 사람은 비밀번호를 읽을 수 있다. DEK 가 노출되면 소용없다.
-# 로컬 개발용 비밀번호에만 쓰고, 운영 비밀은 넣지 않는다. macOS 기본 bash 3.2 호환.
-#
-# 환경변수로 위치를 바꿀 수 있다: AX_VAULT_FILE(암호문), AX_DEK_FILE(DEK). 테스트에서 쓴다.
+# 비밀값을 DEK 로 암호화해 보관하는 모듈(bash 3.2 호환).
+#  - 암호문: .secrets.enc (git 제외)
+#  - DEK   : ~/.config/ax/dek.key (권한 600, 처음 쓸 때 생성)
+#  - 방식  : AES-256-CBC + PBKDF2. 첫 줄 매직 문자열로 키가 맞는지 확인
+#  - 형식  : KEY=VALUE 한 줄씩(대문자/숫자/_)
+#  - 한계  : DEK 가 노출되면 소용없다. 로컬 개발용만.
+#  - 위치 변경(테스트용): AX_VAULT_FILE, AX_DEK_FILE
 
 VAULT_MAGIC="AXVAULT1"
 VAULT_FILE="${AX_VAULT_FILE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.secrets.enc}"
 DEK_FILE="${AX_DEK_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/ax/dek.key}"
 _VAULT_OPTS="-aes-256-cbc -pbkdf2 -iter 200000"
 
-vault_valid_key() { # 대문자로 시작하고 대문자/숫자/_ 만. 로케일에 따라 [A-Z] 가 소문자를 포함할 수 있어 문자를 직접 나열한다.
+vault_valid_key() { # 로케일 문제로 [A-Z] 대신 문자를 나열
   case "$1" in
     ""|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*|[0123456789_]*) return 1 ;;
   esac
   return 0
 }
 
-# DEK 가 없으면 만든다. 암호문은 있는데 DEK 만 없으면 새로 만들어 봐야 풀 수 없으므로 멈춘다.
+# DEK 가 없으면 만든다(암호문만 있으면 멈춘다)
 vault_dek_ensure() {
   if [ -f "$DEK_FILE" ]; then
     [ -s "$DEK_FILE" ] || { echo "[vault] DEK 파일이 비어 있습니다: $DEK_FILE" >&2; return 1; }
@@ -43,7 +39,7 @@ vault_dek_ensure() {
   chmod 600 "$DEK_FILE"
 }
 
-# 복호화한 평문(매직 줄 제외)을 stdout 으로. 암호문이 없으면 아무것도 출력하지 않고 0.
+# 복호화한 평문을 stdout 으로(없으면 빈 출력)
 _vault_plain() {
   [ -f "$VAULT_FILE" ] || return 0
   [ -f "$DEK_FILE" ] || { echo "[vault] DEK 가 없습니다: $DEK_FILE" >&2; return 1; }
@@ -57,7 +53,7 @@ _vault_plain() {
   printf '%s\n' "$out" | sed 1d
 }
 
-# stdin 의 KEY=VALUE 줄들을 암호화해 저장한다(임시 파일에 쓴 뒤 바꿔치기해서 쓰다가 실패해도 기존 암호문이 안 깨진다).
+# stdin 의 KEY=VALUE 를 암호화해 저장(임시 파일 → 바꿔치기)
 _vault_write() {
   local body tmp
   body="$(cat)"
@@ -112,9 +108,9 @@ vault_available() {
   [ -f "$VAULT_FILE" ] && [ -f "$DEK_FILE" ] && _vault_plain >/dev/null 2>&1
 }
 
-# 저장된 값을 환경변수로 올린다(이름은 키 그대로. ANTHROPIC_API_KEY 는 Claude SDK 가 이 이름을 읽는다). 이미 지정된 환경변수는 유지한다.
-# 결과: VAULT_LOADED(올린 개수), VAULT_LOADED_KEYS(올린 키 이름), VAULT_REJECTED_KEYS(검증에 걸려 올리지 않은 키 이름).
-# VAULT_VALIDATOR 에 함수 이름을 주면 값을 인자로 불러서 0 이 아니면 올리지 않는다(예전에 규칙 없이 저장된 값이 init 을 막지 않게).
+# 저장된 값을 환경변수로 올린다(이미 있는 값은 유지).
+# 결과: VAULT_LOADED, VAULT_LOADED_KEYS, VAULT_REJECTED_KEYS
+# VAULT_VALIDATOR: 값 검사 함수(실패하면 올리지 않음)
 vault_export_presets() { # KEY...
   local k name v
   VAULT_LOADED=0; VAULT_LOADED_KEYS=""; VAULT_REJECTED_KEYS=""
@@ -133,7 +129,7 @@ vault_export_presets() { # KEY...
   return 0
 }
 
-# 현재 환경의 값(예: DB_PASSWORD)을 저장한다. 비어 있거나 자리표시 값은 건너뛴다. 저장한 키 이름을 VAULT_SAVED 에 둔다.
+# 현재 환경의 값을 저장(빈 값·자리표시 제외). 결과: VAULT_SAVED
 vault_save_secrets() { # KEY...
   local k v
   VAULT_SAVED=""

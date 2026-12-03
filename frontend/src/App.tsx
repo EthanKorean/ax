@@ -52,7 +52,7 @@ export function App() {
         }),
     [],
   )
-  // 웹소켓이 연결돼 있으면 서버가 상태를 밀어 주므로 따로 묻지 않는다. 연결이 없을 때만 HTTP 로 확인한다
+  // 웹소켓이 없을 때만 HTTP 로 확인
   // (서버가 꺼졌는지 알려 주는 배너도 여기서 나온다).
   useEffect(() => {
     if (connected) {
@@ -63,9 +63,9 @@ export function App() {
     const t = setInterval(loadHealth, 3000)
     return () => clearInterval(t)
   }, [connected, loadHealth])
-  const health = connected && live ? live.health : (httpHealth ?? live?.health ?? null) // 끊긴 사이에도 마지막 값을 유지해 화면이 초기화되지 않게 한다
+  const health = connected && live ? live.health : (httpHealth ?? live?.health ?? null) // 끊겨도 마지막 값 유지
 
-  const modelKey = `${health?.llm.mode}/${health?.llm.model}` // 모델이 바뀌면 이전 모델의 답이 남지 않게 화면 상태를 새로 시작한다
+  const modelKey = `${health?.llm.mode}/${health?.llm.model}` // 모델이 바뀌면 화면 상태 초기화
   const tryQuestion = (q: string) => {
     setPrefill({ question: q, nonce: Date.now() })
     go('compare')

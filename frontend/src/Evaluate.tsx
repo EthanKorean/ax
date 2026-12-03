@@ -98,12 +98,12 @@ function Delta({ col, cur, prev }: { col: Col; cur: number | null; prev: number 
           : col.key === 'latency_mean_ms'
             ? ms(Math.round(abs))
             : String(Math.round(abs))
-  if (/^[^1-9]*$/.test(body)) return null // 반올림하면 차이가 0(+0p)이라 보여 주지 않는다
+  if (/^[^1-9]*$/.test(body)) return null // 반올림해 0 이면 숨김
   const text = `${sign}${body}`
   return <small className={good ? 'delta good' : 'delta bad'}>{text}</small>
 }
 
-/** 이 탭이 무엇을 평가하는지 처음 온 사람도 알 수 있게 설명한다. */
+/** 이 탭 설명. */
 function EvalIntro({ questions }: { questions?: number }) {
   return (
     <div className="evalintro">
@@ -161,12 +161,12 @@ export function Evaluate({ health, liveEval }: { health: Health | null; liveEval
   const cur: StageRun = run.stages.find((s) => s.id === stage) ?? run.stages[run.stages.length - 1]
   const fixed = new Set(cur.diff_from_previous?.fixed ?? [])
   const regressed = new Set(cur.diff_from_previous?.regressed ?? [])
-  const shown = cur.id === 0 && (filter === 'fixed' || filter === 'regressed') ? 'bad' : filter // 0단계에는 '고쳐진/새로 틀린' 보기가 없다
+  const shown = cur.id === 0 && (filter === 'fixed' || filter === 'regressed') ? 'bad' : filter // 0단계는 비교 대상 없음
   const rows = cur.results.filter((r) =>
     shown === 'all' ? true : shown === 'bad' ? !isGood(r) : shown === 'fixed' ? fixed.has(r.qid) : regressed.has(r.qid),
   )
   const catAcc = (s: StageRun, c: string) => {
-    const rs = s.results.filter((r) => r.category === c && r.outcome !== 'error') // 표의 지표처럼 오류는 뺀다
+    const rs = s.results.filter((r) => r.category === c && r.outcome !== 'error') // 오류 제외
     return rs.length ? rs.filter(isGood).length / rs.length : null
   }
   const prevName = run.stages.find((s) => s.id === cur.id - 1)?.name

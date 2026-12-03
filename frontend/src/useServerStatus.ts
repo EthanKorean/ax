@@ -6,11 +6,7 @@ export interface LiveStatus {
   eval: EvalStatus
 }
 
-/**
- * 서버가 웹소켓(/ws/status)으로 1초마다 밀어 주는 상태(현재 모델, 평가 진행률).
- * 연결이 끊기면 connected 가 false 가 되어 화면이 서버가 꺼진 것을 바로 알 수 있다(핑 역할).
- * 끊기면 2초 뒤에 다시 연결을 시도한다.
- */
+/** 웹소켓(/ws/status)으로 1초마다 받는 서버 상태. 끊기면 connected=false, 2초 뒤 재연결. */
 export function useServerStatus() {
   const [live, setLive] = useState<LiveStatus | null>(null)
   const [connected, setConnected] = useState(false)

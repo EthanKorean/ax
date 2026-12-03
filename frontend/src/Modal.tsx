@@ -1,12 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-/**
- * 가운데에 뜨는 팝업. 어디서든 재사용한다.
- * Esc 키나 바깥 영역 클릭, 닫기 버튼으로 닫히고, 열리면 닫기 버튼에 초점이 가고 닫히면 원래 있던 곳으로 돌아간다.
- */
+/** 가운데 팝업. Esc·바깥 클릭·닫기 버튼으로 닫히고, 닫히면 초점이 원래 자리로 돌아간다. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  // 부모가 매번 새 함수를 넘겨도(서버 상태로 1초마다 다시 그려진다) 초점을 다시 빼앗지 않도록 최신 onClose 만 ref 로 들고 있는다
+  // 매초 새 onClose 가 와도 초점을 뺏지 않게 ref 로
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 

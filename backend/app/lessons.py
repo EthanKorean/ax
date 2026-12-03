@@ -1,4 +1,4 @@
-"""학습 레슨(마크다운) 읽기. 파일은 GitHub 에서 그대로 읽히고, 앱의 학습 탭은 같은 파일을 섹션별로 보여 준다.
+"""학습 레슨(마크다운) 읽기. 학습 탭이 섹션별로 보여 준다.
 
 형식:
   ---
@@ -73,6 +73,6 @@ def parse_lesson(lesson_id: str, text: str) -> Lesson:
 def load_lessons(directory: Path) -> list[Lesson]:
     if not directory.is_dir():
         return []
-    # 레슨 파일은 '00-이름.md' 처럼 숫자로 시작한다(README.md 같은 안내 문서는 레슨이 아니다).
+    # 레슨은 '00-이름.md' 처럼 숫자로 시작(README 제외)
     files = sorted(p for p in directory.glob("*.md") if re.match(r"\d\d-", p.name))
     return [parse_lesson(p.stem, p.read_text(encoding="utf-8")) for p in files]

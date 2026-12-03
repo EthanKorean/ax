@@ -1,7 +1,7 @@
 """평가 하네스: 같은 질문 세트로 모든 단계를 재고, 단계 사이의 전후 차이를 계산한다.
 
 실행:  python -m app.evaluate --stages 0,1,2,3,4 [--workers 4] [--yes]
-Claude 로 실행하면 비용이 들므로 예상 비용을 보여 주고 확인(또는 --yes)을 받는다. 결과는 eval/results/ 에 JSON 으로 남는다.
+실제 LLM 은 예상 비용을 보여 주고 확인(--yes)을 받는다. 결과는 eval/results/.
 """
 
 from __future__ import annotations
@@ -34,8 +34,7 @@ def _result_for(q: EvalQuestion, ans: Answer | None, error: str | None) -> dict:
         return {**base, "outcome": "error", "error": error, "answer": "", "sources": [], "queries": []}
     v = score_answer(q.answerable, q.must, q.traps, ans.answer)
 
-    # 정답 문구('5일', '3년' 처럼 짧은 것)가 엉뚱한 문서의 조각에 우연히 들어 있어도 근거로 세지 않도록, 근거 문서(gold_docs)의 조각만 본다.
-    # 자리(순위)는 유지해야 하므로 근거가 아닌 조각은 빈 글로 바꾼다.
+    # 짧은 정답 문구('5일')가 다른 문서에 우연히 있어도 세지 않게 근거 문서만 본다. 순위 유지를 위해 나머지는 빈 글로.
     def is_gold(s) -> bool:
         return not q.gold_docs or s.doc_id in q.gold_docs
 
@@ -88,7 +87,7 @@ def aggregate(results: list[dict], questions: list[EvalQuestion], model: str, re
     abstained_ok = sum(r["outcome"] == "abstained" for r in un)
     halluc = sum(r["outcome"] == "hallucinated" for r in un)
     qmap = {q.id: q for q in questions}
-    # 검색을 쓰는 단계는 조각을 하나도 못 찾은 질문도 '못 찾음'으로 센다(분모에서 빼면 hit@k·MRR 이 부풀려진다)
+    # 못 찾은 질문도 분모에 넣는다(빼면 hit@k·MRR 이 부풀려짐)
     retr = [r for r in ans if not qmap[r["qid"]].computed] if retrieves else []
     ranks = [r["retrieval_rank"] for r in retr]
 
@@ -158,15 +157,15 @@ def run_eval(
     stages_out = []
     for sid in stage_ids:
         spec = STAGE_BY_ID[sid]
-        if spec.chunking:  # 작업 스레드들이 같은 색인을 동시에 만들지 않도록 미리 만든다
+        if spec.chunking:  # 동시 생성을 피하려 미리 만든다
             pipeline.index(spec.chunking)
 
         def one(q: EvalQuestion) -> dict:
-            if should_stop and should_stop():  # 중단 요청이 오면 남은 질문은 호출 없이 건너뛴다(결과는 버려진다)
+            if should_stop and should_stop():  # 중단되면 남은 질문은 건너뛴다
                 return _result_for(q, None, "중단됨")
             try:
                 a = pipeline.answer(q.question, sid)
-                # 안전 분류기 거절은 빈 답이라 '지어냄/틀림'으로 채점되면 할루시네이션 비율이 부풀려진다. 오류로 두어 지표에서 뺀다.
+                # 거절은 오류로 두어 지표에서 뺀다(할루시네이션으로 세지 않게)
                 r = _result_for(q, None, "모델의 안전 분류기가 거절했습니다") if a.refused else _result_for(q, a, None)
             except LlmError as e:
                 r = _result_for(q, None, e.message)
@@ -218,8 +217,7 @@ def save_run(run: dict, results_dir: Path) -> Path:
 
 
 def load_latest(results_dir: Path, mode: str | None = None) -> dict | None:
-    """가장 최근 결과. mode 를 주면 그 종류(claude/gemini/fake) 중에서만 찾는다(방금 돌린 결과를 보여 줄 때).
-    주지 않으면 실제 Claude 로 잰 결과를 우선한다(가짜 LLM 결과는 화면 시연용)."""
+    """가장 최근 결과. mode 가 없으면 Claude 결과를 우선한다."""
     if not results_dir.is_dir():
         return None
     files = sorted(results_dir.glob("*.json"))
@@ -233,8 +231,8 @@ def load_latest(results_dir: Path, mode: str | None = None) -> dict | None:
 
 
 def build_llm(settings: Settings, api_key: str | None = None, cached: bool = True) -> LlmClient:
-    """api_key 가 없으면 환경변수의 키를 쓴다. cached=False 는 키 확인처럼 캐시를 거치면 안 되는 호출용."""
-    if not settings.real:  # 가짜 LLM 은 무료이고 즉시 답하므로 캐시하지 않는다(코드를 고친 뒤 옛 답이 남는 것도 막는다)
+    """api_key 가 없으면 환경변수 키. cached=False 는 키 확인용."""
+    if not settings.real:  # 가짜 LLM 은 캐시하지 않는다(옛 답이 남지 않게)
         return FakeClient()
     if settings.llm == "gemini":
         inner = GeminiClient(settings.model, api_key or os.environ["GEMINI_API_KEY"])
@@ -247,7 +245,7 @@ def build_llm(settings: Settings, api_key: str | None = None, cached: bool = Tru
 
 
 class _Recorder:
-    """프롬프트 길이만 모으는 가짜 LLM. 실제로 호출하지 않고 예상 비용을 계산하는 데 쓴다."""
+    """호출 없이 프롬프트 길이만 모아 비용을 추정한다."""
 
     model = "recorder"
 
@@ -276,7 +274,7 @@ def estimate_run(
     for sid in stage_ids:
         for q in questions:
             p.answer(q.question, sid)
-    # 한국어는 대략 1.5자당 1토큰, 호출당 출력(생각 포함)은 답변 700, 질의 확장 150 토큰으로 어림한다.
+    # 어림값: 1.5자당 1토큰, 출력은 답변 700·질의 확장 150 토큰
     tin = int(sum(n for _, n in rec.calls) / 1.5)
     tout = sum(700 if purpose == "answer" else 150 for purpose, _ in rec.calls)
     return {
@@ -354,10 +352,10 @@ def main(argv: list[str] | None = None) -> int:
         progress=progress,
     )
     partial = bool(args.limit) or stage_ids != [s.id for s in STAGES]
-    if partial:  # 일부 질문·단계만 돌린 시험용 결과가 평가 화면의 '최근 결과'(51문항, 전 단계)를 덮어쓰지 않게 한다
+    if partial:  # 일부만 돌린 결과는 저장하지 않는다
         print("일부 질문·단계만 실행했으므로 저장하지 않았습니다(평가 화면은 전체 실행 결과만 읽습니다).")
     elif any(s["metrics"]["errors"] for s in run["stages"]):
-        # 오류가 섞인 결과는 분모가 단계마다 달라 비교가 어긋나는데, 저장하면 평가 화면의 '최근 결과'가 되어 이전의 온전한 결과를 가린다
+        # 오류가 섞이면 단계별 분모가 달라 저장하지 않는다
         n = sum(s["metrics"]["errors"] for s in run["stages"])
         print(
             f"질문 {n}건이 오류로 끝나 결과를 저장하지 않았습니다. 성공한 호출은 캐시에 있으므로 다시 실행하면 실패한 것만 새로 보냅니다."

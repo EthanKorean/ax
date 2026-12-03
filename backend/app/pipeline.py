@@ -1,4 +1,4 @@
-"""단계 0~4의 답변 파이프라인. 단계마다 한 가지씩만 더해서 전후 차이의 원인이 분명하게 보이게 한다.
+"""단계 0~4의 답변 파이프라인. 단계마다 한 가지씩 더한다.
 
 0 기본 LLM 사용  문서 없이 묻는다
 1 기본 RAG       글자 수로 자른 조각 + 키워드(BM25) 검색 + 근거를 붙인다
@@ -63,7 +63,7 @@ STAGE_BY_ID = {s.id: s for s in STAGES}
 
 @dataclass
 class Source:
-    n: int  # 프롬프트의 참고 문서 번호(1부터). 4단계의 인용 번호와 같다
+    n: int  # 참고 문서 번호(1부터) = 인용 번호
     chunk_id: str
     doc_id: str
     doc_title: str
@@ -81,8 +81,8 @@ class Answer:
     sources: list[Source] = field(default_factory=list)
     queries: list[str] = field(default_factory=list)
     abstained: bool = False
-    gated: bool = False  # 검색 점수가 너무 낮아 Claude 를 부르지 않고 '확인되지 않음'으로 답했다
-    refused: bool = False  # Claude 의 안전 분류기가 (폴백까지) 거절했다
+    gated: bool = False  # 점수가 낮아 LLM 없이 '확인되지 않음'
+    refused: bool = False  # 폴백까지 거절됨
     llm_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -105,7 +105,7 @@ def parse_queries(text: str, original: str, limit: int = 3) -> list[str]:
     seen = {original.strip()}
     out: list[str] = []
     for line in text.splitlines():
-        q = _LIST_MARK.sub("", line).strip()  # 목록 표시만 뗀다('52시간 근무' 의 숫자는 검색어의 일부)
+        q = _LIST_MARK.sub("", line).strip()  # 목록 표시만 뗀다
         if q and q not in seen:
             seen.add(q)
             out.append(q)
@@ -113,7 +113,7 @@ def parse_queries(text: str, original: str, limit: int = 3) -> list[str]:
 
 
 def rrf_merge(rankings: list[list[tuple[Chunk, float]]]) -> list[tuple[Chunk, float]]:
-    """여러 검색 결과의 순위를 합친다(RRF). 점수는 조각이 받은 가장 높은 BM25 점수로 보여 준다."""
+    """검색 결과 순위를 합친다(RRF). 점수는 최고 BM25."""
     fused: dict[str, float] = {}
     best: dict[str, tuple[Chunk, float]] = {}
     order: dict[str, int] = {}
@@ -150,7 +150,7 @@ class Pipeline:
         question = question.strip()
         calls: list[LlmResult] = []
         started = time.perf_counter()
-        waited = 0.0  # LLM 호출에 쓴 실제 대기 시간(초). 검색 시간만 따로 재려고 뺀다
+        waited = 0.0  # LLM 대기 시간(검색 시간에서 뺀다)
 
         def call(system: str, user: str, purpose: str) -> LlmResult:
             nonlocal waited
@@ -172,24 +172,24 @@ class Pipeline:
             rankings = [first]
             if spec.expand:
                 expanded = call(SYSTEM_EXPAND, question, "expand")
-                if expanded.refused:  # 거절을 빈 확장으로 넘기면 3·4단계가 조용히 2단계처럼 동작해 비교가 어긋난다
+                if expanded.refused:  # 빈 확장으로 넘기면 2단계처럼 동작해버린다
                     return self._finish(spec, question, "", [], queries, calls, 0, refused=True)
                 extra = parse_queries(expanded.text, question)
                 queries += extra
                 rankings += [index.search(q, CANDIDATES) for q in extra]
                 top1 = max(
                     [top1] + [r[0][1] for r in rankings[1:] if r]
-                )  # 게이트는 확장된 검색어까지 포함한 최고 점수로 판단한다
+                )  # 확장 검색어까지 포함한 최고 점수
             ranked = rrf_merge(rankings)[: self.top_k]
         sources = [
             Source(i, c.id, c.doc_id, c.doc_title, c.heading, c.text, round(score, 3))
             for i, (c, score) in enumerate(ranked, start=1)
         ]
-        # 캐시 적중이나 같은 요청을 기다린 호출도 실제로 기다린 시간만큼 빼야 한다(안 빼면 지연이 이중으로 잡힌다)
+        # 실제 기다린 시간만 뺀다(이중 계산 방지)
         retrieval_ms = int((time.perf_counter() - started - waited) * 1000)
 
         gated = spec.gate and self.gate_min_score is not None and top1 < self.gate_min_score
-        if gated or (spec.strict and not sources):  # 근거가 될 만한 조각이 없으면 답변 호출은 하지 않는다
+        if gated or (spec.strict and not sources):  # 근거가 없으면 호출하지 않는다
             return self._finish(
                 spec, question, ABSTAIN_SENTENCE, sources, queries, calls, max(retrieval_ms, 0), gated=True
             )

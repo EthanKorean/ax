@@ -22,7 +22,7 @@ export function Compare({
   const [answers, setAnswers] = useState<AskAnswer[] | null>(null)
   const [asked, setAsked] = useState('')
   const seq = useRef(0)
-  const used = useRef(0) // 이미 처리한 prefill.nonce(StrictMode 가 효과를 두 번 돌려도 한 번만 묻는다)
+  const used = useRef(0) // 처리한 nonce(StrictMode 중복 방지)
 
   useEffect(() => {
     api<Question[]>('/api/questions')
@@ -56,7 +56,7 @@ export function Compare({
     used.current = prefill.nonce
     setQuestion(prefill.question)
     void ask(prefill.question)
-    onConsume() // 다른 탭에 다녀와 다시 열렸을 때 지난 질문을 또 보내(비용) 입력을 덮어쓰지 않도록 비운다
+    onConsume() // 다시 열 때 재전송 방지
     /* eslint-disable-next-line */
   }, [prefill])
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# 같은 질문 세트로 단계 0~4를 모두 돌려 결과를 eval/results/ 에 저장한다(평가 화면이 이 파일을 읽는다).
-#   ./scripts/eval.sh                 실제 LLM(Claude 키가 있으면 Claude, 없으면 Gemini. AX_LLM=gemini 로 고정 가능)으로 실행. 예상 비용을 보여 주고 y 를 받아야 시작한다
-#   ./scripts/eval.sh --yes           확인 없이 실행(비용이 듭니다)
-#   ./scripts/eval.sh --fake          가짜 LLM(무료, 화면 시연용 결과이며 실제 성능이 아님)
-#   ./scripts/eval.sh --stages 1,2    일부 단계만     ./scripts/eval.sh --limit 5   앞 5문항만(시험용. 일부만 돌린 결과는 저장하지 않는다)
-# 같은 요청은 backend/data/llm-cache 에 저장되어 다시 돌려도 다시 과금되지 않는다.
+# 단계 0~4를 평가해 eval/results/ 에 저장한다.
+#   ./scripts/eval.sh               실제 LLM. 예상 비용을 보고 y 로 시작
+#   ./scripts/eval.sh --yes         확인 없이(비용 발생)
+#   ./scripts/eval.sh --fake        가짜 LLM(무료)
+#   ./scripts/eval.sh --stages 1,2  일부 단계(저장 안 함)
+#   ./scripts/eval.sh --limit 5     앞 5문항(저장 안 함)
+# 같은 요청은 캐시돼 다시 과금되지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
