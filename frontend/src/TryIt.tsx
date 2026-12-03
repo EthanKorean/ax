@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { api } from './api'
-import { AnswerBubble, type JudgedAnswer } from './AnswerBubble'
-import { useStages } from './useStages'
+import type { JudgedAnswer } from './AnswerBubble'
+import { AnswerList } from './AnswerList'
+import { ErrorBanner } from './ErrorBanner'
+import { useAllStagesText } from './useStages'
 
 interface Asked {
   answerable: boolean | null
@@ -18,7 +20,7 @@ export function TryIt({
   questions: string[]
   onCompareAll: (q: string) => void
 }) {
-  const stages = useStages()
+  const allStages = useAllStagesText()
   const [asked, setAsked] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, Asked>>({})
   const [busy, setBusy] = useState(false)
@@ -51,28 +53,15 @@ export function TryIt({
         ))}
       </div>
       {busy && <p className="muted small">답을 받는 중…</p>}
-      {error && (
-        <p className="banner bad" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorBanner>{error}</ErrorBanner>
       {result && asked && (
         <>
           <p className="muted small">
             {stage === 0 ? '문서 없이 묻기(단계 0)' : `앞 단계(${shown[0]})와 이번 단계(${shown[1]})를 비교합니다.`}
           </p>
-          <div className="sc-answers">
-            {result.answers.map((a) => (
-              <AnswerBubble
-                key={a.stage}
-                a={a}
-                stage={stages.find((s) => s.id === a.stage)}
-                answerable={result.answerable}
-              />
-            ))}
-          </div>
+          <AnswerList answers={result.answers} answerable={result.answerable} />
           <button className="link" onClick={() => onCompareAll(asked)}>
-            5단계 모두 비교해 보기 →
+            {allStages} 비교해 보기 →
           </button>
         </>
       )}

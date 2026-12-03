@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { LessonView, SectionNav } from './LessonView'
-import { termLabel } from './Markdown'
+import { termLabel } from './TermTip'
 import { useGlossary } from './useGlossary'
 import { useStages } from './useStages'
 import type { Lesson } from './types'

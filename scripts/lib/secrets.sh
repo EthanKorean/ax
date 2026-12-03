@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# API 키 검증 규칙(bash 3.2 호환). 영문/숫자/-/_ 만 허용(쉘 특수문자 거부).
+# API 키 검증 규칙(bash 3.2 호환). 공백·따옴표·역슬래시·$·백틱을 뺀 ASCII 만 허용.
 
 SECRET_MIN=8
 

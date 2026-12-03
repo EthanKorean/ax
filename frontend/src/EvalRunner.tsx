@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import type { EvalStatus, Health } from './types'
+import { ErrorBanner } from './ErrorBanner'
 
 interface Estimate {
   calls: number
@@ -141,11 +142,7 @@ export function EvalRunner({
           {status.message}
         </p>
       )}
-      {error && (
-        <p className="banner bad" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorBanner>{error}</ErrorBanner>
     </div>
   )
 }

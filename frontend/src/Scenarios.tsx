@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { AnswerBubble } from './AnswerBubble'
+import { AnswerList } from './AnswerList'
 import { useCompany, withCompany } from './CompanyName'
-import { useStages } from './useStages'
+import { ErrorBanner } from './ErrorBanner'
 import type { Scenario, SceneResult } from './types'
+import { useAllStagesText } from './useStages'
 
 export function Scenarios({ onCompare }: { onCompare: (question: string) => void }) {
   const [scenario, setScenario] = useState<Scenario | null>(null)
-  const stages = useStages()
   const company = useCompany()
+  const allStages = useAllStagesText()
   const [idx, setIdx] = useState(0)
   const [results, setResults] = useState<Record<string, SceneResult>>({})
   const [busy, setBusy] = useState(false)
@@ -98,29 +99,16 @@ export function Scenarios({ onCompare }: { onCompare: (question: string) => void
             </button>
           </>
         )}
-        {error && (
-          <p className="banner bad" role="alert">
-            {error}
-          </p>
-        )}
+        <ErrorBanner>{error}</ErrorBanner>
 
         {result && (
           <>
-            <div className="sc-answers">
-              {result.answers.map((a) => (
-                <AnswerBubble
-                  key={a.stage}
-                  a={a}
-                  stage={stages.find((s) => s.id === a.stage)}
-                  answerable={result.answerable}
-                />
-              ))}
-            </div>
+            <AnswerList answers={result.answers} answerable={result.answerable} />
             <div className="sc-expected">
               <b>정답은</b> {scene.expected}
             </div>
             <div className="sc-actions">
-              <button onClick={() => onCompare(result.question)}>5단계 모두 비교해 보기</button>
+              <button onClick={() => onCompare(result.question)}>{allStages} 비교해 보기</button>
               {idx < scenario.scenes.length - 1 ? (
                 <button className="primary" onClick={() => go(idx + 1)}>
                   다음 장면 →

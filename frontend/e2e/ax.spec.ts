@@ -441,3 +441,42 @@ test('헤더 맨 위에 GitHub 링크가 있다', async ({ page }) => {
   await expect(link).toHaveAttribute('href', /github\.com\/EthanKorean\/ax/)
   await expect(link).toHaveAttribute('target', '_blank')
 })
+
+test('용어 설명은 좁은 화면에서도 화면 밖으로 나가지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/#learn')
+  // 회사 이름·단계 카드가 늦게 오면 용어가 다시 그려지므로 먼저 기다린다
+  await expect(page.locator('article .company').first()).toBeVisible()
+  await expect(page.locator('.stagecards .lcard').first()).toBeVisible()
+  const terms = page.locator('.term')
+  await expect(terms.first()).toBeVisible()
+  const count = await terms.count()
+  for (let i = 0; i < count; i++) {
+    await terms.nth(i).focus()
+    const box = await terms.nth(i).locator('.term-tip').boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360)
+  }
+})
+
+test('카드 안의 용어 설명은 옆 카드에 가리지 않는다', async ({ page }) => {
+  await page.goto('/#learn')
+  await page.locator('.path .step').last().click() // 카드에 용어가 있는 정리 레슨
+  const terms = page.locator('.lcard .term')
+  await expect(terms.first()).toBeVisible()
+  const count = await terms.count()
+  for (let i = 0; i < count; i++) {
+    await page.mouse.move(0, 0) // 앞 설명을 닫는다
+    await terms.nth(i).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })) // 설명이 화면 안에 오게
+    await terms.nth(i).hover()
+    await expect
+      .poll(() =>
+        terms.nth(i).evaluate((el) => {
+          const tip = el.querySelector('.term-tip')!
+          const b = tip.getBoundingClientRect()
+          return [b.left + 8, b.right - 8].every((x) => tip.contains(document.elementFromPoint(x, b.bottom - 8)))
+        }),
+      )
+      .toBe(true)
+  }
+})

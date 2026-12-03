@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { useCompany, withCompany } from './CompanyName'
+import { TermTip } from './TermTip'
 import type { GlossaryTerm } from './types'
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -27,9 +28,6 @@ export function termSkipper(terms: GlossaryTerm[]) {
   }
 }
 
-/** 'LLM (Large Language Model, …)' 처럼 원문을 붙인 이름. */
-export const termLabel = (t: GlossaryTerm) => (t.full ? `${t.term} (${t.full})` : t.term)
-
 /** 용어를 점선 밑줄 설명(abbr)으로. 처음 한 번만, skip 은 제외. */
 function makeDecorator(terms: GlossaryTerm[], skip?: Set<string>) {
   const seen = new Set(skip)
@@ -42,16 +40,9 @@ function makeDecorator(terms: GlossaryTerm[], skip?: Set<string>) {
       if (!t || seen.has(t.term)) return <Fragment key={`${keyPrefix}${i}`}>{part}</Fragment>
       seen.add(t.term)
       return (
-        <abbr key={`${keyPrefix}${i}`} className="term" tabIndex={0}>
+        <TermTip key={`${keyPrefix}${i}`} term={t}>
           {part}
-          <span className="term-tip" role="tooltip">
-            <span className="term-name">
-              {t.term}
-              {t.full && <span className="term-full">{t.full}</span>}
-            </span>
-            <span className="term-def">{t.definition}</span>
-          </span>
-        </abbr>
+        </TermTip>
       )
     })
   }

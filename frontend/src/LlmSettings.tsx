@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { Health, LlmOptions } from './types'
+import { ErrorBanner } from './ErrorBanner'
 
 /** 헤더의 모델 버튼과 설정 패널. 키는 서버 메모리에만 둔다. */
 export function LlmSettings({ health, onChanged }: { health: Health | null; onChanged: () => void }) {
@@ -144,11 +145,7 @@ export function LlmSettings({ health, onChanged }: { health: Health | null; onCh
                 </label>
               )}
 
-              {error && (
-                <p className="banner bad" role="alert">
-                  {error}
-                </p>
-              )}
+              <ErrorBanner>{error}</ErrorBanner>
               <div className="llm-row">
                 <button className="primary" disabled={busy || !model} onClick={apply}>
                   {busy ? '확인 중…' : '적용'}

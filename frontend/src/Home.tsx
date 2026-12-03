@@ -12,7 +12,12 @@ export function Home({ health, onGo }: { health: Health | null; onGo: Go }) {
   const [open, setOpen] = useState<Fact | null>(null)
   const stages = useStages()
   const FACTS: { fact: Fact; count: string | number; unit: string; title: string }[] = [
-    { fact: 'stages', count: stages.length || '–', unit: '단계', title: `${stages.length}단계` },
+    {
+      fact: 'stages',
+      count: stages.length || '–',
+      unit: '단계',
+      title: stages.length ? `${stages.length}단계` : '단계',
+    },
     { fact: 'docs', count: health?.documents ?? '–', unit: '개 규정 문서', title: '규정 문서' },
     { fact: 'questions', count: health?.questions ?? '–', unit: '개 질문', title: '평가 질문' },
   ]

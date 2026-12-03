@@ -38,7 +38,7 @@ from .scoring import score_answer
 
 MAX_QUESTION = 500
 ASKS_PER_MINUTE = 30
-KEY_RULE = re.compile(r"^[\x21-\x7e]{8,256}$")  # 보관함 규칙과 같음
+KEY_RULE = re.compile(r"^[\x21-\x7e]{8,256}$")  # 공백 없는 ASCII. 보관함은 따옴표·$ 등을 더 거부한다
 MODEL_RULE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 

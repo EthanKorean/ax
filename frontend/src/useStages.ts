@@ -1,18 +1,12 @@
-import { useEffect, useState } from 'react'
 import { api } from './api'
+import { cachedResource } from './cachedResource'
 import type { StageInfo } from './types'
 
 /** 단계 이름·설명은 /api/stages 에서만 받는다. */
-let cached: Promise<StageInfo[]> | null = null
+export const useStages = cachedResource<StageInfo[]>(() => api<StageInfo[]>('/api/stages'), [])
 
-export function useStages(): StageInfo[] {
-  const [stages, setStages] = useState<StageInfo[]>([])
-  useEffect(() => {
-    cached ??= api<StageInfo[]>('/api/stages').catch((e) => {
-      cached = null // 실패는 캐시 안 함
-      throw e
-    })
-    cached.then(setStages).catch(() => setStages([]))
-  }, [])
-  return stages
+/** '5단계 모두' 같은 문구. 개수를 받기 전에는 '모든 단계'. */
+export function useAllStagesText() {
+  const n = useStages().length
+  return n ? `${n}단계 모두` : '모든 단계'
 }

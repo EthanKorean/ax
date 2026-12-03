@@ -1,18 +1,6 @@
-import { useEffect, useState } from 'react'
 import { api } from './api'
+import { cachedResource } from './cachedResource'
 import type { GlossaryTerm } from './types'
 
-let cached: Promise<GlossaryTerm[]> | null = null
-
-/** 용어 사전(서버의 lessons/glossary.json). */
-export function useGlossary(): GlossaryTerm[] {
-  const [terms, setTerms] = useState<GlossaryTerm[]>([])
-  useEffect(() => {
-    cached ??= api<GlossaryTerm[]>('/api/glossary').catch((e) => {
-      cached = null
-      throw e
-    })
-    cached.then(setTerms).catch(() => setTerms([])) // 사전이 없어도 레슨은 그대로 읽힌다
-  }, [])
-  return terms
-}
+/** 용어 사전(서버의 lessons/glossary.json). 없어도 레슨은 읽힌다. */
+export const useGlossary = cachedResource<GlossaryTerm[]>(() => api<GlossaryTerm[]>('/api/glossary'), [])

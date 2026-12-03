@@ -479,7 +479,6 @@ table.metrics {
   font-size: 12.5px;
   color: var(--muted);
   font-weight: 600;
-  cursor: help;
 }
 .metrics th[scope='row'],
 .metrics thead th:first-child {
@@ -678,7 +677,8 @@ table.metrics {
   flex-direction: column;
   gap: 10px;
 }
-.llm-panel p {
+.llm-panel p,
+.llm-panel .banner {
   margin: 0;
 }
 .llm-row {
@@ -905,7 +905,7 @@ table.metrics {
 }
 .term {
   position: relative;
-  cursor: help;
+  cursor: pointer;
   text-decoration: underline dotted var(--accent);
   text-underline-offset: 3px;
   outline-offset: 2px;
@@ -1497,6 +1497,7 @@ nav {
     box-shadow 0.15s;
 }
 .lcard:hover {
+  z-index: 1; /* transform 이 겹침 맥락을 만들어 용어 설명이 옆 카드에 가리지 않게 */
   transform: translateY(-2px);
   box-shadow: var(--shadow-hover);
 }
@@ -1695,11 +1696,7 @@ nav {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 @media (max-width: 1000px) {
-  .lcard-title {
-  display: block;
-  margin-top: 6px;
-}
-.stagecards .cardgrid {
+  .stagecards .cardgrid {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }

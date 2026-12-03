@@ -1,4 +1,5 @@
 import type { AnswerErr, AnswerOk, Outcome, StageInfo } from './types'
+import { ErrorBanner } from './ErrorBanner'
 
 /** 평가 질문이 아니면 verdict 가 없다. */
 export type JudgedAnswer = (AnswerOk & { verdict?: Outcome }) | AnswerErr
@@ -34,9 +35,7 @@ export function AnswerBubble({
     return (
       <div className="sc-answer">
         {head}
-        <p className="banner bad" role="alert">
-          {a.error}
-        </p>
+        <ErrorBanner>{a.error}</ErrorBanner>
       </div>
     )
   }

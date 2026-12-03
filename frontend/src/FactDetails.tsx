@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import type { DocInfo, Question } from './types'
 import { useStages } from './useStages'
+import { ErrorBanner } from './ErrorBanner'
 
 export type Fact = 'stages' | 'docs' | 'questions'
 
@@ -39,7 +40,7 @@ function DocsDetail({ onOpenTab }: { onOpenTab: (tab: 'docs') => void }) {
       .then(setDocs)
       .catch((e: Error) => setErr(e.message))
   }, [])
-  if (err) return <p className="banner bad">{err}</p>
+  if (err) return <ErrorBanner>{err}</ErrorBanner>
   if (!docs) return <p className="muted">불러오는 중…</p>
   return (
     <>
@@ -72,14 +73,14 @@ function QuestionsDetail({ onOpenTab }: { onOpenTab: (tab: 'eval') => void }) {
     ;(questions ?? []).forEach((q) => by.set(q.category, [...(by.get(q.category) ?? []), q]))
     return [...by.entries()]
   }, [questions])
-  if (err) return <p className="banner bad">{err}</p>
+  if (err) return <ErrorBanner>{err}</ErrorBanner>
   if (!questions) return <p className="muted">불러오는 중…</p>
   const none = questions.filter((q) => !q.answerable).length
   return (
     <>
       <p className="muted small">
-        모든 단계에 똑같이 던지는 평가용 질문이에요. 규정에 답이 있는 질문 {questions.length - none}개와, 규정에
-        없어서 "모른다"고 답해야 맞는 질문 {none}개가 섞여 있습니다.
+        모든 단계에 똑같이 던지는 평가용 질문이에요. 규정에 답이 있는 질문 {questions.length - none}개와, 규정에 없어서
+        "모른다"고 답해야 맞는 질문 {none}개가 섞여 있습니다.
       </p>
       <ul className="fact-list">
         {groups.map(([category, qs]) => (

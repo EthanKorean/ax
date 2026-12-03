@@ -11,6 +11,7 @@ import { useServerStatus } from './useServerStatus'
 import { Scenarios } from './Scenarios'
 import { TABS, type Page } from './tabs'
 import type { Health } from './types'
+import { ErrorBanner } from './ErrorBanner'
 
 const fromHash = (): Page => {
   const h = window.location.hash.replace('#', '')
@@ -52,8 +53,7 @@ export function App() {
         }),
     [],
   )
-  // 웹소켓이 없을 때만 HTTP 로 확인
-  // (서버가 꺼졌는지 알려 주는 배너도 여기서 나온다).
+  // 웹소켓이 없을 때만 HTTP 로 확인(서버 꺼짐 배너도 여기서)
   useEffect(() => {
     if (connected) {
       setDown(null)
@@ -107,15 +107,11 @@ export function App() {
         </div>
       </header>
 
-      {down && (
-        <div className="banner bad" role="alert">
-          ⚠ {down}
-        </div>
-      )}
+      {down && <ErrorBanner>⚠ {down}</ErrorBanner>}
       {health?.llm.mode === 'fake' && (
         <div className="banner warn" role="status">
-          지금은 <b>시연용 가짜 AI</b>가 답하고 있어요. 화면은 모두 써 볼 수 있지만, 답과 점수는 실제 성능이
-          아닙니다. 진짜 AI로 바꾸려면 오른쪽 위 <b>모델</b> 버튼에서 API 키를 넣어 주세요.
+          지금은 <b>시연용 가짜 AI</b>가 답하고 있어요. 화면은 모두 써 볼 수 있지만, 답과 점수는 실제 성능이 아닙니다.
+          진짜 AI로 바꾸려면 오른쪽 위 <b>모델</b> 버튼에서 API 키를 넣어 주세요.
         </div>
       )}
 

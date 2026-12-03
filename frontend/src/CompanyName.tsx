@@ -1,23 +1,10 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { api } from './api'
+import { cachedResource } from './cachedResource'
 import type { Health } from './types'
 
 /** 회사 이름은 서버 COMPANY 에서만 받는다(/api/health). */
-let cached: Promise<string> | null = null
-
-export function useCompany(): string {
-  const [name, setName] = useState('')
-  useEffect(() => {
-    cached ??= api<Health>('/api/health')
-      .then((h) => h.company)
-      .catch((e) => {
-        cached = null // 실패는 캐시 안 함
-        throw e
-      })
-    cached.then(setName).catch(() => setName(''))
-  }, [])
-  return name
-}
+export const useCompany = cachedResource(() => api<Health>('/api/health').then((h) => h.company), '')
 
 /** 가상 회사 이름 배지. 문장 속 글자와 섞이지 않게 따로 표시한다. */
 export function CompanyName({ name }: { name?: string }) {
