@@ -7,9 +7,6 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 . ./scripts/lib/common.sh
 
-if [ ! -f .install-stamp ] && [ -x backend/.venv/bin/python ] && [ -d frontend/node_modules ]; then
-  deps_fingerprint > .install-stamp  # 이전 버전 설치: 지문만 기록
-fi
 if install_needed; then
   info "설치가 필요해 먼저 설치합니다(처음에는 몇 분 걸릴 수 있습니다)."
   ./scripts/install.sh

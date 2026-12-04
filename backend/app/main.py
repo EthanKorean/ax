@@ -18,8 +18,9 @@ from threading import Lock
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import ROOT, Settings, load_settings
@@ -28,6 +29,7 @@ from .evalset import load_questions
 from .eval_job import EvalJob
 from .evaluate import build_llm, estimate_run, load_latest
 from .gate import GATE_MIN_SCORE
+from .keycrypt import KeyCrypt
 from .lessons import load_lessons
 from .llm import LlmError, SwitchableClient
 from .pipeline import STAGE_BY_ID, STAGES, Pipeline
@@ -65,10 +67,12 @@ class SceneRequest(BaseModel):
 
 
 class LlmChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # 평문 api_key 같은 모르는 항목은 조용히 버리지 않고 거절
+
     provider: str
     model: str
     save: bool = False  # True 면 보관함에도 저장
-    api_key: str | None = Field(default=None, repr=False)  # 로그에 키가 안 남게
+    api_key_enc: str | None = Field(default=None, max_length=1024, repr=False)  # 공개키로 암호화한 API 키
 
 
 class AskRequest(BaseModel):
@@ -126,12 +130,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pipeline.index(kind)
     limiter = _RateLimit(ASKS_PER_MINUTE)
     switch_limiter = _RateLimit(10)
+    key_crypt = KeyCrypt()
     eval_job = EvalJob(docs, llm, questions, settings.top_k, GATE_MIN_SCORE)
     initial = (settings, dict(keys))  # 초기화 버튼이 돌아갈 상태
     switch_lock = Lock()  # llm 과 cur 가 어긋나지 않게
 
     app = FastAPI(title="ax", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid(request: Request, e: RequestValidationError):
+        # 보낸 값(input·ctx)은 돌려주지 않는다: 평문 키 같은 비밀이 응답에 실리지 않게
+        body: dict = {"detail": [{k: err[k] for k in ("type", "loc", "msg") if k in err} for err in e.errors()]}
+        if request.url.path == "/api/llm":
+            body["error"] = "설정 요청이 올바르지 않습니다. 화면을 새로고침한 뒤 다시 적용해 주세요."
+        return JSONResponse(status_code=422, content=body)
 
     @app.exception_handler(LlmError)
     async def _llm_error(_: Request, e: LlmError):
@@ -167,6 +180,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ]
         return {"current": {"provider": s.llm, "model": s.model_label}, "providers": providers}
 
+    @app.get("/api/llm/public-key")
+    def llm_public_key():
+        """API 키를 암호화해 보낼 때 쓰는 공개키."""
+        return {"public_key": key_crypt.public_pem()}
+
     @app.post("/api/llm")
     def set_llm(req: LlmChoice):
         """모델·키 변경. 키는 메모리에만 두고, 짧게 호출해 확인한 뒤 적용."""
@@ -178,7 +196,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         model = req.model.strip()
         if not MODEL_RULE.match(model):
             return JSONResponse(status_code=400, content={"error": "모델 이름이 올바르지 않습니다(영문·숫자·.-_ 만)."})
-        api_key = (req.api_key or "").strip() or None
+        api_key = None
+        if req.api_key_enc is not None:
+            plain = key_crypt.decrypt(req.api_key_enc)
+            if plain is None:
+                return JSONResponse(
+                    status_code=400, content={"error": "API 키를 복호화하지 못했습니다. 다시 적용해 주세요."}
+                )
+            api_key = plain.strip() or None
         if api_key is not None and not KEY_RULE.match(api_key):
             return JSONResponse(
                 status_code=400, content={"error": "API 키 형식이 올바르지 않습니다(공백 없는 영문·숫자·기호 8~256자)."}

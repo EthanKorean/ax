@@ -1,4 +1,8 @@
+import base64
+
 import pytest
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 from fastapi.testclient import TestClient
 
 from app.config import Settings, load_settings
@@ -150,13 +154,34 @@ def test_화면에서_제공자를_바꾸고_키는_돌려주지_않는다(clien
     assert client.get("/api/health").json()["llm"]["mode"] == "fake"
     # 형식이 틀린 키·모델·제공자 거부
     bad = [
-        {"provider": "gemini", "model": "gemini-3.5-flash-lite", "api_key": "짧음"},
-        {"provider": "gemini", "model": "../x", "api_key": "x" * 20},
+        {"provider": "gemini", "model": "gemini-3.5-flash-lite", "api_key_enc": _encrypt(client, "짧음")},
+        {"provider": "gemini", "model": "../x", "api_key_enc": _encrypt(client, "x" * 20)},
         {"provider": "nope", "model": "m"},
     ]
     assert all(client.post("/api/llm", json=b).status_code == 400 for b in bad)
     # 가짜로 되돌리기는 키 없이 된다
     assert client.post("/api/llm", json={"provider": "fake", "model": "fake"}).status_code == 200
+
+
+def _encrypt(client, plain: str) -> str:
+    pem = client.get("/api/llm/public-key").json()["public_key"]
+    oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+    return base64.b64encode(serialization.load_pem_public_key(pem.encode()).encrypt(plain.encode(), oaep)).decode()
+
+
+def test_API_키는_암호화해_보내야_받는다(client):
+    fake = {"provider": "fake", "model": "fake"}
+    secret = "k" * 256  # 허용하는 가장 긴 키
+    r = client.post("/api/llm", json={**fake, "api_key_enc": _encrypt(client, secret)})
+    assert r.status_code == 200 and secret not in r.text
+    assert next(p for p in r.json()["providers"] if p["id"] == "fake")["has_key"]
+    # 평문 필드는 거절
+    r = client.post("/api/llm", json={**fake, "api_key": secret})
+    assert r.status_code == 422 and secret not in r.text and "새로고침" in r.json()["error"]
+    # 암호문이 아니거나 깨진 값은 거절
+    for broken in ("평문", "aGVsbG8=", "A" * 512):
+        r = client.post("/api/llm", json={**fake, "api_key_enc": broken})
+        assert r.status_code == 400 and "복호화" in r.json()["error"]
 
 
 def test_초기화는_처음_설정으로_되돌린다(client):

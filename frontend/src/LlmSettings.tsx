@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { encryptApiKey } from './encryptKey'
 import type { Health, LlmOptions } from './types'
 import { ErrorBanner } from './ErrorBanner'
 
@@ -17,6 +18,8 @@ export function LlmSettings({ health, onChanged }: { health: Health | null; onCh
   useEffect(() => {
     if (!open) return
     setError(null)
+    setApiKey('') // 닫기 전에 적던 키가 다른 제공자로 보내지지 않게
+    setOptions(null) // 새 응답 전에는 조작을 막는다: 늦게 온 응답이 방금 고른 제공자를 되돌리지 않게
     api<LlmOptions>('/api/llm')
       .then((o) => {
         setOptions(o)
@@ -42,7 +45,7 @@ export function LlmSettings({ health, onChanged }: { health: Health | null; onCh
       const res = await api<LlmOptions & { saved?: boolean }>('/api/llm', {
         provider,
         model,
-        api_key: apiKey.trim() || undefined,
+        api_key_enc: apiKey.trim() ? await encryptApiKey(apiKey.trim()) : undefined, // 평문은 보내지 않는다
         save,
       })
       const wantedSave = save && apiKey.trim() !== '' && !!chosen?.needs_key
@@ -129,7 +132,7 @@ export function LlmSettings({ health, onChanged }: { health: Health | null; onCh
                     onChange={(e) => setApiKey(e.target.value)}
                   />
                   <span className="muted small">
-                    키는 로그에 남기지 않습니다.{' '}
+                    키는 암호화해 보내고 로그에 남기지 않습니다.{' '}
                     {chosen.key_url && (
                       <a href={chosen.key_url} target="_blank" rel="noreferrer">
                         키 발급 받기

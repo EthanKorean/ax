@@ -225,6 +225,10 @@ test('LLM 설정: 키 없이 Gemini 를 고르면 오류, 키는 입력칸에 �
   // 형식이 틀린 키도 거부
   await panel.getByLabel('API 키').fill('짧음')
   await panel.getByRole('button', { name: '적용' }).click()
+  await expect(panel.getByRole('alert')).toContainText('형식') // 서버가 복호화해야 나오는 오류
+  // 암호화할 수 없을 만큼 긴 값도 같은 안내
+  await panel.getByLabel('API 키').fill('x'.repeat(400))
+  await panel.getByRole('button', { name: '적용' }).click()
   await expect(panel.getByRole('alert')).toContainText('형식')
 })
 
@@ -263,12 +267,18 @@ test('LLM 설정: 적용하면 패널이 닫히고 키 입력칸은 비워진다
   expect(sent).toEqual({
     provider: 'gemini',
     model: 'gemini-3.5-flash-lite',
-    api_key: 'AIza-test-key-12345',
+    api_key_enc: expect.stringMatching(/^[A-Za-z0-9+/]{512}$/), // RSA-3072 암호문
     save: true,
   })
+  expect(JSON.stringify(sent)).not.toContain('AIza-test-key-12345')
   await page.getByRole('button', { name: /모델:/ }).click()
   await expect(page.getByLabel('API 키')).toHaveValue('') // 다시 열어도 키가 남아 있지 않다
   await expect(page.getByLabel('API 키')).toHaveAttribute('placeholder', /이미 있음/)
+  // 적다가 닫으면, 다시 열었을 때(제공자를 누르지 않아도) 지워져 있다
+  await page.getByLabel('API 키').fill('typed-but-not-applied')
+  await panel.getByRole('button', { name: '닫기' }).click()
+  await page.getByRole('button', { name: /모델:/ }).click()
+  await expect(page.getByLabel('API 키')).toHaveValue('')
 })
 
 test('LLM 설정 패널: 모바일 폭에서도 화면 밖으로 나가지 않는다', async ({ page }) => {
